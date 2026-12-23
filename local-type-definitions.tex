@@ -1,0 +1,400 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\LS}{\texttt{let structure}}
+\newcommand{\E}{\mathcal E}
+\newcommand{\Om}{\Omega}
+\newcommand{\T}{\mathsf H}
+\newcommand{\exu}{\exists!}
+\title{Conservativity of Local Type Definitions in Intuitionistic Higher-Order Logic}
+\author{Yuichi Nishiwaki}
+\date{Working draft}
+\begin{document}
+\maketitle
+\begin{abstract}
+Shari allows a proof to introduce a fresh type of records whose laws
+mention local variables. We prove that this rule is admissible over an
+extensional intuitionistic core with unique choice. The proof interprets
+the record in a slice of the syntactic topos and reflects the conclusion
+back into the original calculus. Every arrow has a unique presentation
+by a predicate term up to provable equality. We show how Shari's existing structure instances and definite
+description turn such graphs into ordinary terms. Two uniform record
+declarations suffice for the selector, with one instance per graph.
+We distinguish this closure under declarations from expressibility in
+a frozen signature, and exhibit a failure for unrestricted polymorphic axioms.
+\end{abstract}
+
+\section{A type that lasts for one proof}
+In Shari, local type definitions take the form of local structure declarations, which we refer to as \emph{local structures} throughout this paper.
+Fix $x:A$ and $P:A\to B\to\Om$. Inside a proof we may introduce
+\begin{verbatim}
+let structure Fiber := {
+  const b : B
+  axiom ok : P x b
+}, ...
+\end{verbatim}
+The body may instantiate a theorem at $\mathit{Fiber}\to\mathit{Fiber}$.
+Consequently, replacing each record variable by a constrained variable
+of type $B$ leaves a question about which functions to quantify over.
+Even the empty fiber matters. It has exactly one endomorphism regardless
+of how many endomorphisms $B$ has.
+
+We give a semantics in which this quantifier ranges over functional
+graphs on the fiber itself. The decisive choice is to carry out the
+construction in a model built from the original proofs. Validity there
+will recover a derivation with no local type declarations.
+
+\paragraph{Scope.}
+We reconstruct the logical fragment of Shari at revision
+\texttt{398d7b432b1e} \cite{shari}. The relevant interfaces are
+\texttt{prop\_ext}, \texttt{fun\_ext}, and \texttt{auc} in
+\texttt{src/main.shari}, and the \texttt{LetStructure} case in
+\texttt{src/proof.rs}. We assume the intended logical definitions
+of the names used by the checker. Our result concerns elaborated
+judgments. It does not certify the Rust implementation or the entire
+library, which also declares unrestricted choice.
+
+\section{The calculus and the rule}
+Let $\T$ be intuitionistic higher-order logic with base sorts, $\Om$
+(written \texttt{Prop}), arrows, simply typed lambda terms, and equality
+with substitution. We use the ordinary intuitionistic rules for connectives
+and quantifiers, allowing empty sorts. Contexts are finite lists, so
+products of sorts need not be primitive. Assume beta conversion,
+functional and propositional extensionality, and the schema
+\[
+ (\forall x:A.\,\exu y:B.\,R(x,y))\ \Longrightarrow\
+ \exu f:A\to B.\,\forall x.\,R(x,f x).
+\]
+Here and below parameters are allowed. Let $T$ extend $\T$ by fixed
+typed constants and closed monomorphic axioms. Free type parameters of
+a goal may be treated as fresh base sorts. Logical schemata remain
+available at every new type. We address further schemata in Section~6.
+
+Write $C=(\vec x\mid H)$ for a context with assumptions. A declaration
+lists fields $a_i:A_i$ and laws $L_j(\vec x,\vec a)$, each referring
+only to fields already declared. Field types belong to the surrounding
+scope. Write $L$ for the conjunction of the laws. The body gains a fresh
+sort $S$, projections $p_i:S\to A_i$, and hypotheses
+\begin{align*}
+ &\forall s:S.\ L_j(\vec x,\vec p(s)) \qquad\text{for each }j,\\
+ &\forall\vec a.\ L(\vec x,\vec a)\Rightarrow
+       \exu s:S.\ \bigwedge_i a_i=p_i(s). \tag{Abs}
+\end{align*}
+The second line curries to the generated \texttt{S.abs}. Empty
+conjunctions mean truth. The rule discharges these declarations
+when the body proves an outer formula $Q$ in $C$. Neither the sort
+nor the projections may escape. Write $T_{\rm loc}$ for closure under
+this rule, including nesting.
+
+\begin{theorem}[Admissibility]\label{main}
+For every outer sequent,
+$C\vdash_{T_{\rm loc}} Q$ if and only if $C\vdash_T Q$.
+\end{theorem}
+The theorem needs no premise asserting that a record exists.
+For instance a declaration with no fields and one law $D$ gives a
+subterminal type whose inhabitation is equivalent to $D$.
+
+\section{Which terms are arrows?}
+We spell out the syntactic construction of Lambek and Scott
+\cite{ls} to identify the precise equality used in the proof.
+An object of $\E_T$ is a context $X=(\vec x\mid H)$ up to renaming.
+For $Y=(\vec y\mid K)$ a graph is a predicate term $G(\vec x,\vec y)$
+such that $T$ proves, with universal closure understood,
+\[
+ G\Rightarrow H\land K,\qquad
+ H\Rightarrow\exu\vec y.\,G.
+\]
+Tuple uniqueness means componentwise equality. Identify graphs by
+provable equivalence, equivalently by equality of their curried
+predicate terms. Composition is existential composition and the
+identity is restricted equality. Uniqueness gives closure under
+composition, and associativity follows by commuting the two existential
+quantifiers. Thus every arrow has exactly one graph term modulo proof.
+
+\begin{proposition}\label{top}
+$\E_T$ is an elementary topos. Its canonical interpretation satisfies
+\[
+ [\![ Q ]\!]_C=C \quad\Longleftrightarrow\quad C\vdash_T Q.
+\]
+\end{proposition}
+\begin{proof}
+The empty context with truth is terminal. Products concatenate disjoint
+contexts and conjoin their predicates. Equalizers restrict the source
+to inputs on which the two graphs have a common output. In each case
+the mediating graph is obtained by pairing outputs or restricting the
+given graph, with uniqueness inherited from its components.
+
+Every monic graph $M:U\to X$ is internally injective. Indeed the two
+projections from the context of pairs with a common image agree by
+monicity, hence the two input tuples are provably equal there.
+Its converse on the image $\exists\vec u.\,M(\vec u,\vec x)$ is
+therefore a total functional graph. Thus all subobjects are predicates
+on $X$ modulo equivalence under $H$, ordered by entailment.
+The full sort $\Om$ classifies them via truth. A predicate $D$ has
+characteristic graph $H\land(q=D)$, and any classifying graph must
+give this same truth value by propositional extensionality.
+
+For $Y^X$ take a variable $g$ of curried predicate type on
+$\vec x,\vec y$ subject to the two graph conditions above.
+Evaluation applies $g$. Given $F:Z\times X\to Y$, its transpose
+assigns to $\vec z$ the term
+$\lambda\vec x\,\vec y.\,F(\vec z,\vec x,\vec y)$ on $Z$.
+The support condition fixes its value off $X$, so extensionality
+gives uniqueness. This proves cartesian closure.
+
+For full sorts $A,B$ this exponential is canonically isomorphic to
+the full sort $A\to B$. Send $f$ to its equality graph. The inverse
+relates $g$ to $f$ when $\forall x.\,g(x,f x)$.
+Unique choice makes this relation total and single-valued.
+This step ensures that quantification over the original function
+sort has exactly its intended range.
+
+Interpret each base sort by its full context and each constant by
+its equality graph. Substitution of terms pulls predicates back by
+ordinary substitution. The exponential comparison just proved handles
+application and abstraction. Conjunction, implication and the other
+propositional operations have their usual universal properties in
+the entailment order. Along a context projection the two adjoints
+are syntactic existential and universal quantification by their
+introduction and elimination rules. Equality is the diagonal.
+Induction therefore gives the subobject $(\vec x\mid H\land Q)$
+for $Q$ in $C$. This is all of $C$ exactly when $H\vdash_T Q$.
+In particular the interpretation validates the axioms of $T$.
+\end{proof}
+
+\section{From a functional graph to an ordinary term}
+The file \texttt{src/main.shari} explicitly associates the term
+correspondence with structures, instances and definite description.
+The distinction between a proof and an instance is crucial.
+The former establishes a proposition. A top-level instance with
+parameters $x:A$ supplies a term $c:A\to S$ whose projections agree
+with the supplied data, after the laws have been proved. We use
+ordinary record instances throughout, without type classes.
+
+\paragraph{A uniform selector.}
+Write $C(U)$ for Shari's \texttt{is\_contractible U}, a fieldless
+record with law $\exu u:U.\,\top$. Its description constant has type
+$d_U:C(U)\to U$. In particular, $d$ cannot be applied directly to a
+proof of unique existence. The following two declarations are given
+in mathematical notation, with $B$ a type parameter:
+\[
+\begin{array}{lll}
+ \mathrm{Single}(B)& P:B\to\Om & \exu b:B.\,P(b)\\
+ \mathrm{Selector}(B)& f:\mathrm{Single}(B)\to B &
+   \forall s:\mathrm{Single}(B).\,P_s(f(s)).
+\end{array}
+\]
+Here $P_s$ denotes the projection of $s$. The second row packages
+one function for \emph{all} singleton predicates on $B$.
+
+\begin{proposition}
+There is a definable term $e_B:\mathrm{Single}(B)\to B$
+with $\forall s.\,P_s(e_B(s))$.
+\end{proposition}
+\begin{proof}
+Apply \texttt{auc} to $(s,b)\mapsto P_s(b)$ using the first law.
+There is a unique function satisfying the second law. For each such
+function (Abs) gives a unique selector record with that field.
+Conversely every selector's field satisfies the law. Thus any two
+selectors have equal fields and are equal by uniqueness in (Abs).
+We have proved $\exu r:\mathrm{Selector}(B).\,\top$.
+Supply this proof as the sole law of a top-level instance
+$k_B:C(\mathrm{Selector}(B))$. Define
+\[
+ e_B=f_{d_{\mathrm{Selector}(B)}(k_B)}.
+\]
+The law of the selected record gives the claim. Even for empty $B$
+the selector exists, since its domain is then empty.
+\end{proof}
+
+\paragraph{Closure under declarations.}
+Write $D$ for a theory closed under the indicated definitional
+declarations. Concretely, iterate finite stages adding record types,
+description and checked instances, taking the union. Each declaration
+uses only previously available data and finite proofs. Include a
+record for each finite context, with its variables as fields and
+its assumptions as laws. Use fresh names and identify terms by
+provable equality in a common extension. No rule extracts a term
+from an arbitrary existential proof.
+
+\begin{theorem}[Ordinary terms]\label{terms}
+For full types $A,B$ of $D$ there is a natural bijection
+\[
+ \{t\mid x:A\vdash_D t:B\}/{=_{D}}
+ \ \simeq\ \E_D(A,B).
+\]
+The category of full types and ordinary terms is equivalent to
+$\E_D$, hence is an elementary topos.
+\end{theorem}
+\begin{proof}
+Send $t$ to $y=t(x)$. Equality of graphs implies equality of terms
+by substitution of $t(x)$ for $y$. For a graph $R(x,y)$, introduce
+the instance $s_R(x):\mathrm{Single}(B)$ with field
+$\lambda y.\,R(x,y)$ and law supplied by total functionality.
+Then
+\[
+ t_R(x)=e_B(s_R(x)),\qquad
+ D\vdash R(x,y)\ \longleftrightarrow\ y=t_R(x).
+\]
+The forward implication uses uniqueness and the reverse uses the
+selector law. All choices of declarations therefore give the same
+term class. Equality graphs preserve identities and send substitution
+to relational composition. This proves full faithfulness. Every
+context is isomorphic to its record type by the projections and
+(Abs), proving essential surjectivity. For a constrained source one
+uses a variable of the context record type, so the term need not
+extend to inputs violating the constraints.
+\end{proof}
+
+\paragraph{Why the signature matters.}
+With just a bare sort $A$ and the axiom $\exu a:A.\,\top$ there need
+be no closed term returning $A$ by the head form of beta-normal terms.
+In Shari one adds an instance $k:C(A)$ using this very axiom and
+obtains $d_A(k)$. The bare example does not refute Theorem~\ref{terms}.
+
+\paragraph{Conservativity of the declarations.}
+Every model of $T$ in an elementary topos interprets the declarations.
+Records are comprehensions as detailed below. Checked instance data
+give a map from their parameter context into the ambient product,
+and the checked laws factor it uniquely through the comprehension.
+For description, over $C(U)$ the projection
+$C(U)\times U\to C(U)$ is epic by existence and monic by uniqueness.
+Its inverse followed by the second projection interprets $d_U$.
+These constructions commute with pullback and apply objectwise to
+type parameters. Interpret each stage in the canonical model of
+$T$. Proposition~\ref{top} reflects every old sequent, proving
+conservativity. In fact for old full types the same terms modulo
+$D$-equality correspond to $\E_T(A,B)$: interpret them in this
+expanded canonical model. Surjectivity uses the construction on
+old graphs. For injectivity, each new record is represented by its
+old context of fields and laws, recursively replacing earlier types
+by their representing contexts and arrows by the exponential of
+Proposition~\ref{top}. Inside $D$ the corresponding isomorphisms
+are given by (Abs) for records and conjugation for exponentials.
+Under these isomorphisms the interpreted instance and description
+graphs agree with the declared terms by uniqueness of their lifts.
+Induction on application and abstraction now transports each term
+to its old graph, so equal old graphs imply provably equal terms.
+
+\section{Interpreting a local declaration}
+\begin{proof}[Proof of Theorem~\ref{main}]
+Work first in any elementary topos with a model of $T$.
+At a proof context interpreted by $C$, work in the slice over $C$.
+Outer types are pulled back to this slice and parameters become
+sections. Reindexing between slices preserves finite limits,
+exponentials and the subobject classifier, hence higher-order logic.
+For exponentials this follows by the pullback adjunction and
+the product universal property, and the classifier over $C$ is
+$C\times\Om\to C$.
+
+In that slice form $D=\prod_i A_i$ and the comprehension
+$m:S\hookrightarrow D$ classified by $L$. Interpret $p_i$ by
+$\pi_i m$. Each law holds by construction. For any generalized
+tuple $a:U\to D$ satisfying $L$, the defining pullback of truth
+gives a unique lift $s:U\to S$ with $ms=a$. This is precisely
+(Abs), at every stage. Conversely the two groups of axioms
+identify any realization with this comprehension. The laws give
+a map to it, and (Abs) makes the map internally bijective.
+
+The construction commutes with base change because it uses finite
+products and a pullback of truth. A nested declaration may therefore
+use the preceding projections and may depend on newly bound variables.
+Induct on the proof, interpreting ordinary rules in the current slice
+and applying this construction at each declaration. Unique choice
+holds in every slice because total single-valued relations are graphs in every topos.
+On exit the conclusion uses only the outer interpretation, which
+was unchanged. This proves soundness of the rule.
+
+Now choose the canonical model in $\E_T$. The interpreted conclusion
+is all of $C$, so Proposition~\ref{top} yields $C\vdash_T Q$.
+The reverse implication is immediate.
+\end{proof}
+
+For the opening example the fiber over $x$ has predicate $P(x,b)$.
+An endomorphism is represented by $g:B\to B\to\Om$ satisfying
+\[
+ g(b,c)\Rightarrow P(x,b)\land P(x,c),\qquad
+ P(x,b)\Rightarrow\exu c.\,g(b,c).
+\]
+If the fiber is empty the first clause forces $g$ to be everywhere
+false. No default element of $B$ is needed.
+
+\section{The boundary of the result}
+The proof also works for additional schemata validated at every
+required object in every relevant slice of the canonical model.
+For example, a natural numbers sort with zero, successor, induction
+and unique recursion into each old sort gives a natural numbers
+object provided recursion extends to definable contexts. One can
+check this directly for a target $(\vec y\mid K)$ by taking the
+least relation on numbers and tuples containing the initial tuple
+and closed under the step graph. Define it by intersection over
+all closed predicates, where closed means closed under these two
+rules. The relation equals its one-step unfolding since the unfolding
+is itself closed and is contained in the relation. Zero and successor
+disjointness and successor injectivity then give totality and
+single-valuedness by induction, and induction gives uniqueness.
+Natural numbers objects are stable in slices.
+
+\begin{proposition}
+Theorem~\ref{main} fails for arbitrary type-indexed axioms.
+\end{proposition}
+\begin{proof}
+Add the schema $\exists x:\alpha.\,\top$ at every type to the
+bare arrow core. Interpret base sorts by singletons and propositions
+by two truth values in sets. Every old type is inhabited by induction,
+so falsity is underivable. Introduce a local structure with no fields
+and the law $\bot$. Its law gives $\forall s:S.\,\bot$, while the
+schema at $S$ gives $\exists s:S.\,\top$. Falsity now escapes the
+block without mentioning $S$.
+\end{proof}
+
+\section{What is specific to Shari?}
+Bell \cite[pp.~49--51]{bell} proves that every local set theory
+embeds conservatively in a well-endowed one, discusses adjoining a
+generic element, and gives a conservative extension by function
+values. Ruiz Hern\'andez and Sol\'orzano \cite{ruiz} study functional
+representability under passage to the internal language. These
+results anticipate the categorical substance of both arguments.
+Indeed one can first adjoin a generic element of the outer context,
+then name the definable record object in the internal language of
+the resulting syntactic topos. Conservativity and the generic-element
+lemma return the outer sequent. The slice argument makes this
+reasoning explicit for nesting and empty fibers.
+
+Kun\v{c}ar and Popescu \cite{kp} establish consistency for local
+definitions of nonempty types. Their POPL paper \cite[Theorem~20
+and conclusion]{safe} proves conservativity of global definitions
+over initial HOL and separately discusses comprehension inside
+proof contexts. Popescu \cite[Fig.~6]{pop} strengthens local typedef
+to respect Hilbert choice and proves completeness of an enriched
+deduction system for Pitts--Henkin models. None of these statements
+asserts the admissibility theorem proved here. Nor does our argument
+settle admissibility for Isabelle/HOL: a fresh arbitrary choice
+operator need not be supplied by the unique-lift argument.
+
+Our contribution is a concrete realization of the classical
+construction using Shari's restricted description constant and
+checked instances, together with the precise hypotheses under which
+its scoped record rule can be eliminated. We make no priority claim
+for the general categorical results.
+\begin{thebibliography}{9}
+\bibitem{shari} Y. Nishiwaki. \emph{Shari}.
+\href{https://github.com/nyuichi/shari/tree/398d7b432b1e5d585875ae5d7bf67bde25587d31}{Source snapshot, 398d7b432b1e}.
+\bibitem{ls} J. Lambek and P. J. Scott.
+\emph{Introduction to Higher Order Categorical Logic}.
+Cambridge University Press, 1986.
+\bibitem{kp} O. Kun\v{c}ar and A. Popescu.
+From Types to Sets by Local Type Definition in Higher-Order Logic.
+\emph{Journal of Automated Reasoning} 62 (2019), 237--260.
+\bibitem{safe} O. Kun\v{c}ar and A. Popescu.
+Safety and Conservativity of Definitions in HOL and Isabelle/HOL.
+\emph{Proceedings of the ACM on Programming Languages}, 2018.
+\bibitem{bell} J. L. Bell. \href{https://publish.uwo.ca/~jbell/topnotes.pdf}{Notes on Toposes and Local Set Theories}.
+\bibitem{ruiz} E. Ruiz Hern\'andez and P. Sol\'orzano.
+On logical parameterizations and functional representability in local set theories.
+\href{https://arxiv.org/abs/2104.07405}{arXiv:2104.07405v2}, 2024.
+\bibitem{pop} A. Popescu. \href{https://www.andreipopescu.uk/pdf/completingGordonHOL_LICS2025.pdf}{Completing Gordon's Higher-Order Logic}. LICS, 2025.
+\end{thebibliography}
+\end{document}
