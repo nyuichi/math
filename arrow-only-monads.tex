@@ -1,0 +1,450 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=29mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,microtype,xcolor,fancyhdr}
+\definecolor{ink}{RGB}{24,69,92}
+\usepackage[colorlinks,urlcolor=ink,pdftitle={Selection and Continuation Are All You Need: A Classification of Arrow-Only Monads}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\itshape Selection and Continuation Are All You Need}
+\fancyhead[R]{\small\thepage}
+\raggedbottom\emergencystretch=2em
+\clubpenalty=10000\widowpenalty=10000
+\setlength{\parskip}{3pt}
+\begin{document}
+\thispagestyle{empty}
+\begin{center}
+{\small\scshape Working paper \quad December 2026}\par\medskip
+{\color{ink}\LARGE\bfseries Selection and Continuation Are All You Need\par}
+{\Large A Classification of Arrow-Only Monads\par}
+\end{center}
+\begin{abstract}
+Which monads can be defined using function types alone? We prove that every such monad sequences computations in one of two ways. Selection passes the value chosen by the first computation to the second. Continuation passes the second computation, in a transformed context, to the first. In both cases the context can be prepared without access to the first computation. This independence follows from the monad laws and holds at arbitrary type order in the constant-free simply typed lambda calculus with rank-one type schemes and open $\beta \eta $-equality. The two cases differ sharply in which types they admit. Every positive type ending in the value variable supports selection. A type ending in a fixed answer variable must arise from a definable comonad applied to continuations. For families with n unary tests, the remaining choices of bind correspond exactly to semigroups and monoids, respectively, on n labels.
+
+\par\smallskip\noindent\textit{Working draft. The arguments have not been mechanized. The abstraction lemma in Section 5.4 warrants particular scrutiny.}\end{abstract}
+\section{Are there other ways to sequence computations?}
+
+Give a computation a test of type $X\,\to \,R$. It might return a value of type X that the test helps it choose. Or it might return the final answer of type R. These two possibilities give the selection and continuation monads [1, 2].
+\[
+\mathrm{Sel}_R(X)=(X\to R)\to X,\qquad
+\mathrm{Cont}_R(X)=(X\to R)\to R.
+\]
+The difference of one letter changes how the two computations interact. Let m be the first computation, f the family of computations that can follow it, and p the test supplied by the caller.
+
+\smallskip\noindent\begin{minipage}{\linewidth}\small\color{ink}
+\begin{verbatim}
+bindSel  m f p = f (m (\x -> p (f x p))) p
+bindCont m f p =    m (\x ->    f x p)
+\end{verbatim}
+\end{minipage}\par\smallskip
+
+
+In the first line, m chooses an x by testing what f would do with it. The caller gets the value that f chooses for that x using the original test. In the second line, m receives a continuation that already knows how to run f. Whatever answer m produces goes straight to the caller.
+
+Now allow any finite number of arguments, of arbitrarily high order. Must these two ways of sequencing still suffice? Even Reader, which takes an environment rather than a test, fits the first pattern: $bind\,m\,f\,e\,=\,f\,(m\,e)\,e$. The environment simply passes through unchanged.
+
+\subsection{The classification}
+
+Write p for all the arguments supplied by the caller. Our claim is that every definable bind admits one of the following factorizations.
+
+\smallskip\noindent\begin{minipage}{\linewidth}\small\color{ink}
+\begin{verbatim}
+-- Selection
+bind m f p = f (m (d f p)) p
+
+-- Continuation
+bind m f p =    m (d f p)
+\end{verbatim}
+\end{minipage}\par\smallskip
+
+
+The critical restriction is visible in the arguments of d. Once f and p are known, the entire input to m is determined. Even if that input is itself a higher-order program, it cannot consult m. We call this operation on inputs a backward action because it takes the inputs for the result of a sequence back to the inputs for its first computation.
+
+There is a simple reason to expect two cases. Every arrow type ends in either its value variable X or a parameter R. There is no equally simple reason why an implementation could not use m again while preparing its own input. Indeed, the unit laws allow arbitrarily many such uses. Section 3 shows how associativity excludes them. The fact that m occurs exactly once in the long normal form is a consequence of the factorization.
+
+\subsection{A test that separates the two cases}
+
+Consider changing the test so that it scores a pair of values. Which of these types can carry a monad?
+\[
+(X\to X\to R)\to X
+\qquad\qquad
+(X\to X\to R)\to R
+\]
+The first can. Score two candidates by running f on each with the same test and then comparing the results.
+
+\smallskip\noindent\begin{minipage}{\linewidth}\small\color{ink}
+\begin{verbatim}
+unit x p = x
+bind m f p =
+  let score x y = p (f x p) (f y p)
+  in f (m score) p
+\end{verbatim}
+\end{minipage}\par\smallskip
+
+
+The second cannot. We will see that every occurrence of X in a continuation-form type must belong to a separate unary continuation. Two X arguments of the same test violate this requirement. This asymmetry is a prediction of the classification, even though the two types differ only in their final atom.
+
+Sections 2 and 3 establish the two forms. Sections 4 and 5 answer the existence question for each form. Section 6 asks how much freedom remains once a type is fixed. There, the distinction between returning a choice and returning an answer becomes precisely the distinction between a semigroup and a monoid.
+
+\section{The two forms of sequencing}
+
+\subsection{Calculus and conventions}
+
+Fix a finite list of parameter atoms. A type expression T is built from these atoms, a distinguished atom X, and the binary arrow constructor. We use no term constants, recursion, products, sums, or internal quantifiers. A polymorphic term is a single simply typed term with schematic type variables. Its instances are obtained by capture-avoiding type substitution. In particular, the operations have rank-one schemes
+\[
+\begin{aligned}
+\eta &: \forall\vec A\,X.\ X\to T(X),\\
+b &: \forall\vec A\,X\,Y.\ T(X)\to(X\to T(Y))\to T(Y).
+\end{aligned}
+\]
+The operations are closed. In the equations below, m, f, g, and x are fresh variables of the indicated types. We write equality for $\beta \eta $-convertibility, including under binders. Write $f\,\star \,g$ for the function taking x to $b\,(f\,x)\,g$. A monad structure consists of the two terms above subject to
+\[
+ b\,(\eta x)\,f=f\,x,\qquad b\,m\,\eta=m,\qquad
+ b\,(b\,m\,f)\,g=b\,m\,(f\star g).
+\tag{1}
+\]
+Every type has a unique right spine
+\[
+T(X)=P_1(X)\to\cdots\to P_s(X)\to O.
+\]
+Here O is either X or a parameter atom R. We write $p\,:\,P(X)$ for a list of variables and $m\,p$ for successive applications. An operation returning a list is a family of terms, one per coordinate. Equations between lists hold componentwise. The list may be empty.
+
+We compare $\beta $-normal, $\eta $-long forms up to renaming of bound variables. At atomic type a long form has a head variable applied to its full argument list. Equality of two such forms with the same free head entails equality of the corresponding arguments. All cancellations below refer to this syntactic fact. We never assume that an arbitrary function in a model is injective.
+
+\subsection{The classification theorem}
+
+\textbf{Theorem 1 (exhaustiveness of selection and continuation).} For every monad structure satisfying (1), there is a unique family D, up to $\beta \eta $-equality, of the following type, with the parameter atoms left implicit.
+\[
+D_{X,Y}:(X\to T(Y))\to P(Y)\to P(X).
+\]
+Write $D_f\,p$ for its application. Exactly one of the following cases applies.
+\[
+\begin{array}{ll}
+O=X & \eta x\,p=x,\qquad b\,m\,f\,p=f\,(m\,(D_f p))\,p,\\[3pt]
+O=R & b\,m\,f\,p=m\,(D_f p).
+\end{array}
+\tag{2}
+\]
+The two lines have different outer heads, but the same restriction on D. In particular, m occurs exactly once in the long normal form of $b\,m\,f\,p$. This is a syntactic count with the inputs left free. No bound on the number of calls made after substituting a particular program follows from it.
+
+The names \textbf{selection form} and \textbf{continuation form} refer to the two lines of (2). Each line describes a family. For example, standard selection takes $D_f\,p\,x\,=\,p\,(f\,x\,p)$, whereas Reader takes $D_f\,e\,=\,e$. Section 4 gives the exact conditions on D that make either line a bind.
+
+\subsection{The action on ordinary functions}
+
+An occurrence of X is positive if its path from the root enters an arrow domain an even number of times. The following observation removes a potential variance hypothesis from Theorem 1.
+
+\textbf{Lemma 1 (inserting a variable).} Suppose $u\,:\,X\,\to \,Y$, with X and Y distinct fresh atoms. If a term $N\,:\,T(Y)$ in context $m\,:\,T(X),\,u\,:\,X\,\to \,Y$ specializes to m when u becomes the identity, then T contains no negative occurrence of X. Moreover, N is the canonical action of T on u applied to m.
+
+\textbf{Proof.} Specializing u to the identity in a long form erases exactly the unary nodes headed by u. The input and output of u are atomic, so erasure exposes no function redex. Identifying the two atoms does not change any arrow spine.
+
+Reconstruct the term from the long expansion of m. At a recursive step, a variable v of type $U(S)$ must be expanded at type $U(S' )$, where the ordered pair of atoms is initially (X,Y). If U has domains U$_1 $ through U$_k $, the expansion binds fresh variables $z_i\,:\,U_i(S' )$. Its body has head v, possibly wrapped by u. Its i-th argument must erase to the expansion of $z_i$ at the original domain. Recur on that argument with S and S$' $ exchanged.
+
+At a fixed result atom, no wrapper is possible. At a varying result atom, the direction X to Y requires exactly one wrapper, while the reverse direction is impossible. These are all possibilities, since only unary u-nodes can disappear. The resulting recursion is precisely the structural action on arrows. $\square $
+
+Apply Lemma 1 to $b\,m\,(\lambda x.\,\eta \,(u\,x))$ using the right unit law. Each P$_i $ is therefore contravariant in X and ends in a parameter atom. We write $P(u)\,:\,P(Y)\,\to \,P(X)$ for the induced reindexing. If T omits X altogether, the unit cannot use x, in conflict with the left unit law for a fresh f.
+
+\section{Why the first computation cannot prepare its own input}
+
+The potential obstruction to (2) is a list $A(m,f,p)$ that still mentions m. To see why the unit laws alone do not settle the question, return to ordinary selection. For each natural number n the following equations specify a finite term. The recursion is in the metalanguage.
+\[
+\begin{aligned}
+V_0(m,f,p) &= p,\\
+V_{n+1}(m,f,p) &= \lambda y.\,p\bigl(f\,(m\,(\lambda x.p\,y))\,(V_n(m,f,p))\bigr),\\
+b_n\,m\,f\,p &= f\bigl(m\,(\lambda x.p\,(f\,x\,(V_n(m,f,p))))\bigr)\,p.
+\end{aligned}
+\]
+Every term in the family satisfies both unit laws. When m is a unit, it discards the entire scoring function. When f is the unit, the inner call to f discards its test. In each case all the extra copies of m disappear. Yet before either substitution the long normal form contains n + 1 occurrences of m.
+
+Only the case n = 0 will survive Theorem 1. We now prove the theorem using distinct atoms X, Y and Z. In each case we first expose A and then use associativity to remove its dependence on m.
+
+\subsection{Selection form: an impossible subtree}
+
+Suppose T ends in X. The only possible head of $\eta \,x\,p$ is x. In $b\,m\,f\,p$, the only head returning Y is f, and the only head returning X for its first argument is m. Hence
+\[
+ b\,m\,f\,p=f\,(m\,A(m,f,p))\,V(m,f,p).
+\]
+The left unit law gives $V(\eta \,x,f,p)=p$. In fact V is already p. If a component of V mentions m or f, choose an occurrence with no ancestor headed by either variable. The types encountered on the way to it are subtypes of the P$_i $(Y) and contain no X. Thus this occurrence cannot have head m, which returns X. A head f would survive substitution of $\eta \,x$ for m, contradicting the equality with p. There are no such occurrences.
+
+It follows by the right unit law that $A(m,\eta ,p)=p$. To exploit associativity, let $g\,:\,Y\,\to \,T(Z)$, take $p\,:\,P(Z)$, and abbreviate
+\[
+n=b\,m\,f,\quad h=f\star g,\quad Q=A(n,g,p),\quad L=A(m,h,p).
+\]
+The two sides of associativity, applied to p, expand to
+\[
+g\bigl(f\,(m\,A(m,f,Q))\,Q\bigr)\,p
+=
+g\bigl(f\,(m\,L)\,(A(f\,(m\,L),g,p))\bigr)\,p.
+\]
+Comparing the arguments beneath the free heads g, f and m yields two equations.
+\[
+ A(m,f,Q)=L,\qquad A(n,g,p)=A(f\,(m\,L),g,p).
+\tag{3}
+\]
+Assume the long form of $A(w,g,p)$ contains w. Choose an outermost occurrence $w\,U$ in component i. In the second equation of (3), both substitutions preserve the path to this occurrence, since the heads on that path are neutral. Work in the local context of the occurrence, weakening the ambient terms under its binders. If the two substituted argument lists are U$_1 $ and U$_2 $, the equation at the chosen position reads
+\[
+ f\,(m\,A(m,f,U_1))\,U_1=f\,(m\,L)\,U_2.
+\]
+Comparing first f and then m gives $A(m,f,U_1 )=L=A(m,f,Q)$. Only now identify Y with X and specialize f to the unit. The right unit law gives
+\[
+ U_1[f:=\eta]=Q[f:=\eta]=A(m,g,p).
+\tag{4}
+\]
+After this specialization n is m. The chosen occurrence in the original long form has therefore become a variable-headed occurrence of m, with precisely the left-hand side of (4) as its argument list. Its i-th argument is a proper subterm of component i of $A(m,g,p)$. By (4) it is that very component, up to weakening and renaming. Weakening preserves size, so this is impossible. With an empty argument list there is no component to consider.
+
+We have proved that A ignores its first argument. Notice that (4) uses the right unit law only after the comparison. Cancelling A as if it were injective would not be justified.
+
+\subsection{Continuation form: separating two copies of a variable}
+
+Suppose T ends in R. No variable in the outer context returns X, so f cannot head $b\,m\,f\,p$. A head drawn from p would survive the right unit substitution, which requires head m. Consequently
+\[
+ b\,m\,f\,p=m\,A(m,f,p),\qquad A(m,\eta,p)=p.
+\]
+\textbf{Lemma 2 (separated unit).} For distinct fresh variables $x,y\,:\,X$,
+\[
+ \eta x\,(A(\eta y,f,p))=f\,x\,p.
+\tag{5}
+\]
+\textbf{Proof.} Identifying y with x gives the left unit equation. Identifying variables creates no redex and preserves every node of the long form. Since the expansion of $f\,x\,p$ contains exactly one free x, the form before identification must be either $f\,x\,p$ or $f\,y\,p$. In the latter case substituting the unit for f gives $\eta \,x\,p=\eta \,y\,p$ by the right unit law. Abstracting p and applying the left unit law would give $f\,x=f\,y$ for a fresh f. These long forms differ. $\square $
+
+Cancel the head m in associativity before making any substitution.
+\[
+ A(m,f,A(b\,m\,f,g,p))=A(m,f\star g,p).
+\]
+Set $m=\eta \,y$ and feed both lists to $\eta \,x$. By (5) and the left unit law,
+\[
+ f\,x\,(A(f\,y,g,p))=(f\star g)\,x\,p
+ =f\,x\,(A(f\,x,g,p)).
+\]
+Thus $A(f\,y,g,p)=A(f\,x,g,p)$. Substitution of the neutral term $f\,y$ for w in the long form of $A(w,g,p)$ leaves a free y at every occurrence of w. The right side has none. Hence A ignores w.
+
+In both cases we can now write $D_f\,p$ for A. Its coordinates are the arguments at the unique occurrence of m, which proves uniqueness and completes the proof of Theorem 1. $\square $
+
+\section{Selection exists for every positive type ending in X}
+
+We first isolate the common algebra of the two forms. Given a proposed D and unit, define bind by the appropriate line of (2). Its laws reduce to the following equations, with one additional unit condition in the continuation case.
+\[
+D_\eta=\mathrm{id},\qquad D_{f\star g}=D_f\circ D_g.
+\tag{6}
+\]
+The continuation case also requires $\eta \,x\,(D_f\,p)=f\,x\,p$. Indeed this is precisely its left unit law. In the selection case that law is automatic. In both cases the right unit law gives the first equation of (6). Expanding associativity and comparing the arguments of m gives the second. Conversely, replacing the two lists by equal lists in these expansions proves the laws. Here the operation $\star $ is calculated from the proposed formula (2).
+
+Thus D extends the action of P to Kleisli arrows. For an ordinary function u, Lemma 1 gives $D_{\eta \,\circ \,u}=P(u)$. Even the dependence on f can be factored through a single family of lists:
+\[
+a_Y=D_{\mathrm{id}_{T(Y)}}:P(Y)\to P(T(Y)),\qquad
+D_f=P(f)\circ a_Y.
+\]
+This follows by factoring f as the Kleisli composite of $\eta \,\circ \,f$ and the ordinary identity of T(Y).
+
+\subsection{Constructing the selection form}
+
+\textbf{Corollary 1.} A type ending in X supports a monad structure if and only if all occurrences of X are positive.
+
+\textbf{Proof.} Lemma 1 gives necessity. For sufficiency take the projection unit. Since P is contravariant, the following terms are well typed.
+\[
+u_{f,p}(x)=f\,x\,p,\qquad D_f p=P(u_{f,p})(p).
+\]
+The identity law is immediate. Since $u_{f\star g,p}\,=\,u_{g,p}\,\circ \,u_{f,D_g\,p}$, contravariance proves the composition law. $\square $
+
+For the binary test in Section 1.2, P acts by precomposition in both positions. This gives exactly the function $score$ displayed there. The construction proves existence. Section 6 exhibits two distinct solutions on the same type.
+
+\section{Continuation requires a comonad on tests}
+
+Positivity also holds for the second type in Section 1.2. What fails is the extra equation $\eta \,x\,(D_f\,p)=f\,x\,p$. It forces the backward action to transport arbitrary maps between spaces of tests. We first use this fact to recover the shape of the type, then to recover the operations on that shape.
+
+Write $J\,X\,=\,X\,\to \,R$ throughout this section. The standard construction inserts a comonad between the two halves of the continuation adjunction [4]. We prove the converse in the syntax of Section 2.
+
+\textbf{Theorem 2 (reverse representation).} Suppose T ends in the parameter R and admits a monad structure as in Section 2. Up to permutations of curried arguments, there is a finite list W of positive arrow expressions in a fresh atom S and a definable comonad on W such that
+\[
+\begin{aligned}
+T(X)&=W(JX)\to R,\\
+\eta x\,p&=\varepsilon(p)(x),\\
+b\,m\,f\,p&=m\bigl((\lambda q\,x.f\,x\,q)^\sharp p\bigr).
+\end{aligned}
+\tag{7}
+\]
+Here $\varepsilon $ and sharp are the counit and coextension. W may contain R as a fixed parameter. The theorem makes no internal quantification over R. We use the finite-product completion for lists: a map to a list is a list of maps, and a list in a domain is curried. Substituting a list into a type is read using these conventions, distributing a functional codomain over its components. No product constants occur in the terms being classified.
+
+\subsection{An action on arbitrary transformations of tests}
+
+Define $\varepsilon _X(p)(x)=\eta \,x\,p$. For an unrestricted variable $u:JY\to JX$, put
+\[
+ k_u\,x\,p=u(\varepsilon_Y(p))\,x,\qquad
+ \Phi(u)=D_{k_u}.
+\]
+The extra continuation law of Section 4 reads $\varepsilon _X(D_f\,p)(x)=f\,x\,p$. Hence $k_{\mathrm{id}}=\eta $ and $k_u\,\star \,k_v=k_{u\,\circ \,v}$, so
+\[
+\Phi(\mathrm{id})=\mathrm{id},\qquad
+\Phi(u\circ v)=\Phi(u)\circ\Phi(v).
+\tag{8}
+\]
+For $d:X\to Y$, let $Jd=\lambda q\,x.q(d\,x)$. Then $k_{Jd}=\eta \,\circ \,d$ and $\Phi (Jd)=P(d)$. We know exactly what this last term looks like by Lemma 1. Equation (8) lets us reconstruct the action on an arbitrary u from this restricted action.
+
+\subsection{A constraint on the long form of \texorpdfstring{$\Phi $}{Phi}}
+
+In the long form of $\Phi (u)p$, every call to u has the shape
+\[
+u\,(\lambda y.s)\,t,\qquad y:Y,\quad s:R,\quad t:X.
+\]
+\textbf{Lemma 3.} In each such call, y occurs in s, and the head of s is distinct from u.
+
+\textbf{Proof.} Compare $\Phi (u)(\Phi (v)p)$ with $\Phi (u\,\circ \,v)p$. On the right, expanding the composite makes every u-call take the form $u\,(\lambda y.v\,K\,y)\,t$. The head v is free.
+
+To track the left side, temporarily give every occurrence of u in the outer term a distinct fresh name of the same type. Substitute $\Phi (v)p$ for its argument list and normalize. Each name must survive in at least one copy. Otherwise specializing v to the identity could never restore that name. But the identity law for the inner term restores the original, labelled outer term.
+
+A surviving call whose binder was unused still has an unused binder, by capture avoidance. Likewise a surviving call with another labelled head immediately under its binder retains that head, since both heads are neutral. Removing the labels in either case contradicts the right side of (8). $\square $
+
+\subsection{Recovering the type}
+
+Specialize u to Jd in the long form. Locally this erases a call by the rule
+\[
+u\,(\lambda y.s)\,t\quad\longmapsto\quad s[y:=d\,t].
+\tag{9}
+\]
+Since y is atomic and d neutral, the substitution does not erase surrounding applications. By Lemma 3 no argument t is discarded. The result is the structural reindexing $P(d)p$.
+
+Consider one occurrence of d in this result. The expansion in Lemma 1 has the following local form, with the parent head q either free or bound:
+\[
+\lambda\vec z.\ q\ \cdots\
+  (\lambda\vec w.\ d\,(z_j\,\vec w'))\ \cdots .
+\tag{10}
+\]
+Here the variables z are introduced at the parent, and each variable of w occurs in its structurally transported argument in w$' $. The source of the displayed d in (9) must have been in the scope of the binder of $z_j$. Substitution cannot make its argument refer to a variable freshly bound in s. More explicitly, the head of t has result X, so it cannot be one of the Y-variables replaced by (9). That head survives as $z_j$.
+
+Between the binder of $z_j$ and the displayed d, the only surviving application with possible result R is the application headed by q. Thus q returns R and the source call wrapped this application. In particular, t was outside the scope of w. Since each variable of w is used in (10), w must be empty.
+
+Two distinct X-children of this parent would require different arguments $d\,z_i$ and $d\,z_j$. Copying a single t cannot supply two different heads. Two source calls wrapping the same application would have to be consecutive: any intervening ordinary head survives (9), and an intervening substituted variable leaves a d-node. Consecutive calls contradict Lemma 3.
+
+We have shown that every X-node is a leaf, its parent is labelled R, and it has no sibling labelled X. Move each such leaf to the final argument position at its parent and replace the resulting subexpression $X\,\to \,R$ by S. This produces W. Every occurrence of S is positive in W since X was negative in P.
+
+This reasoning also recovers the action. Every source call contributes at least one occurrence of d. Its argument is exactly the corresponding variable $z_j$, and that variable occurs just once in the structural expansion. Restoring the source call at each of these positions gives, recursively, precisely the structural action $\Phi (u)=W(u)$.
+
+This settles the second example in Section 1.2. In $(X\,\to \,X\,\to \,R)\,\to \,R$, the inner R has two X-children. The obstruction concerns the arity of a single test. There is no corresponding ban on taking two separate tests, as Section 6 illustrates.
+
+\subsection{Abstracting over the answer to a test}
+
+For now let A and B range only over test types JX and JY. For $F:W(B)\to A$, define $F^{\sharp} =D_f$ where $f\,x\,p=F\,p\,x$. Reindex $\varepsilon $ by the test type. Section 4 gives
+\[
+(\varepsilon_A)^\sharp=\mathrm{id},\qquad
+\varepsilon_A\circ F^\sharp=F,\qquad
+F^\sharp\circ G^\sharp=(F\circ G^\sharp)^\sharp.
+\tag{11}
+\]
+These are the relative comonad laws [5] for the inclusion of the full subcategory of test types. To obtain an ordinary comonad, we must justify replacing a test type by a fresh atom. An arbitrary operation on functions could inspect its argument by application, so mere substitution of notation would be invalid.
+
+\textbf{Lemma 4 (abstraction over tests).} Let U be an arrow expression in marked atoms $S_I$. Suppose a uniform term t is given at $U(JX_1 ,\ldots ,JX_n )$, where the X$_i $ are fresh and distinct. Split each marked atom into its negative and positive occurrences, writing the result as $U(- ,+)$. For arbitrary variables $u_i:JX_i\to JY_i$, assume the two canonical transports agree:
+\[
+ U(1,\vec u)\,t_{\vec X}=U(\vec u,1)\,t_{\vec Y}.
+\tag{12}
+\]
+Then t is the specialization of a term at $U(S_1 ,\ldots ,S_n )$. Such specialization also reflects $\beta \eta $-equality of terms at U.
+
+\textbf{Proof.} Annotate the long form with the source of each type in the unspecialized type tree. At every subgoal the result of the goal has positive polarity, while the result of a head variable has negative polarity. This invariant follows by descending from a goal to its domain binders and from a variable to the goals for its arguments. In both steps the domain reverses polarity.
+
+Replacing a marked result by JX$_i $ creates an extra binder of type X$_i $ at a goal and an extra final argument of that type at a variable head. The only terms of type X$_i $ are these extra variables: the atoms are fresh and all other heads end in ordinary atoms or R.
+
+Expand the structural transports in (12). At an ordinary arrow the transport introduces a binder and applies the transported function to the contravariantly transported argument. Thus it preserves each original neutral head and descends into its arguments. At a marked result the left transport wraps the goal in u$_i $. The right transport wraps the head in u$_i $. If exactly one is marked, the heads disagree. When both are marked, equality requires the same index i and locally compares
+\[
+ \lambda y.u_i\,(\lambda x.s')\,y
+ \quad\text{with}\quad
+ \lambda y.u_i\,(\lambda x'.v'\,\vec N'\,x')\,y'.
+\]
+The primes indicate recursively transported arguments.
+
+Here the original head v ends in the marked atom, and y$' $ is the argument at which its specialization was applied. Comparing the last arguments forces y$' $ to be the immediately introduced y. Comparing the first arguments then continues the same comparison beneath the original head v. Induction on the original long form pairs every extra binder with exactly its own final argument. There is no other position at which an X$_i $-variable can occur.
+
+Delete each paired binder and argument, restoring the marked atom. The result is well typed at U. Specializing it and expanding gives the original term. For terms already typed at U, this deletion is a left inverse to specialization on long forms, proving reflection. $\square $
+
+\subsection{Completing the representation}
+
+By Section 5.3 we have $W(u)=(u\,\circ \,\varepsilon )^{\sharp} $ on test types. Equation (11) gives $\varepsilon \,\circ \,W(u)=u\,\circ \,\varepsilon $, the required instance of (12) for the counit. Write $\Theta (F,p)=F^{\sharp} \,p$. For $u:A\to A' $, $v:B\to B' $, $F:W(B' )\to A$ and $p:W(B)$, the same equations give
+\[
+ W(u)\bigl(\Theta(F\circ W(v),p)\bigr)
+ =\Theta(u\circ F,W(v)p).
+\]
+This is (12) for $(W(B)\to A)\to W(B)\to W(A)$. Apply Lemma 4 componentwise to $\varepsilon $ and $\Theta $. The resulting operations satisfy (11) at arbitrary atoms because specialization reflects equality. The same argument identifies their induced functor action with W. Taking $\delta _A=(id_W(A))^{\sharp} $ recovers comultiplication, and $F^{\sharp} =W(F)\,\circ \,\delta _B$. This proves necessity in Theorem 2.
+
+Conversely, given these comonad operations, define the unit and bind by (7). The three equations in (11) give the right unit, left unit and associativity laws, respectively. $\square $
+
+\section{What distinguishes monads within each family?}
+
+Replace the single binary test of Section 1.2 by two unary tests. Both result types now admit monads. More generally, take n labelled unary tests with common result atom R, where n is positive. Write I for their set of labels and use the exponent for repeated curried arguments.
+\[
+ S_I(X)=(X\to R)^n\to X,\qquad C_I(X)=(X\to R)^n\to R.
+\]
+\textbf{Theorem 3.} With the labels fixed, $\beta \eta $-classes of monad structures on $S_I$ correspond bijectively to semigroup structures on I. Those on $C_I$ correspond bijectively to monoid structures on I.
+
+For a binary operation on I write $(L_i\,p)_j\,=\,p_{i\cdot j}$. We derive the operation from the syntax in each case.
+
+\subsection{A choice without a distinguished test}
+
+For the selection form, the i-th coordinate of $D_f\,p$ must have the following shape:
+\[
+ (D_f p)_i(x)=p_i\bigl(f\,x\,V_i(f,p,x)\bigr).
+\]
+Indeed only a test can return R, only f can supply its Y argument, and x is the only available X. The right unit fixes the outer index i. The list V$_i $ can still contain further calls to f.
+
+Let $h=f\star g$, $Q=D_g\,p$, and $a=f\,x\,(V_i(f,Q,x))$. Comparing the arguments of g in the i-th component of (6) yields
+\[
+\begin{aligned}
+ V_i(f,Q,x)&=D_g(V_i(h,p,x)),\\
+ V_i(g,p,a)&=V_i(h,p,x).
+\end{aligned}
+\tag{13}
+\]
+Choose an outermost occurrence $f\,x\,U$ inside V$_i $ if one exists. The only intervening binders have type Y. At this position the second equation compares a call to g with first argument a against $h\,x\,U' $, where U$' $ substitutes h for f in U. Expanding h, the latter call to g has first argument $f\,x\,(D_g\,U' )$. Comparing the arguments of f gives $V_i(f,Q,x)=D_g\,U' $. Now set g to the unit. This gives $V_i(f,p,x)=U$, contradicting strict containment in the component chosen.
+
+Without f, each component of V$_i $ is a projection from the test list. We may therefore write $V_i=L_i\,p$ for a uniquely determined binary operation. The first equation of (13) becomes $L_{i\cdot j}\,p=L_j(L_i\,p)$ at coordinate j. At coordinate k this reads
+\[
+(i\cdot j)\cdot k=i\cdot(j\cdot k).
+\]
+Conversely, any associative operation satisfies both equations in (13) and gives $D_\eta =id$. No identity element is needed.
+
+\subsection{A distinguished test}
+
+Theorem 2 gives $W(A)=A^I$ for $C_I$. In the pure calculus a counit on this power has to project to a coordinate e. A comultiplication $A^I\,\to \,(A^I)^I$ has to choose one input coordinate for each output pair. Write this choice as $\delta (p)_i(j)=p_{i\cdot j}$. The two counit equations give $e\cdot j=j$ and $i\cdot e=i$. Coassociativity gives precisely the equation above. Conversely each monoid supplies those projections. The operations are recoverable from the unit and bind by Sections 3 and 5, giving the claimed bijection. $\square $
+
+For one test, both structures are unique. For two tests, the two associative operations returning the left and the right operand already yield different selection binds:
+
+\smallskip\noindent\begin{minipage}{\linewidth}\small\color{ink}
+\begin{verbatim}
+bindLeft m f p q =
+  f (m (\x -> p (f x p p))
+       (\x -> q (f x q q))) p q
+
+bindRight m f p q =
+  f (m (\x -> p (f x p q))
+       (\x -> q (f x p q))) p q
+\end{verbatim}
+\end{minipage}\par\smallskip
+
+
+The second definition uses the same pair for each candidate. The first duplicates the particular test used to score that candidate. Both obey the same single-occurrence constraint on m.
+
+\section{Related work}
+
+Escardó and Oliva [1, Definition 6.3.3 and Lemma 6.3.5] use a parameter-transfer map to construct a selection monad in an enriched setting with a right self-adjoint functor. Hedges [2, §2] compares the two binds through their CPS interpretations. Theorem 1 asks a converse question about definable terms. Starting with an unknown implementation, it derives the position of m and proves that the transfer map cannot depend on m. The two implementations in Section 6 explain why the statement leaves that map unspecified.
+
+Hasegawa [3] studies translations of effectful computation into a linear lambda calculus. Our occurrence count concerns a free variable of an open normal form in an unrestricted calculus. In particular, the test passed to a selection computation need not be used linearly.
+
+The adjunction construction discussed in the documentation for Control.Monad.Co [4] provides the forward direction of (7). The Haskell type Co additionally quantifies over answer types. We hold R fixed. The coextension equations on test types fit the theory of relative comonads [5]. The extra steps in our converse are the reconstruction of W from the type tree and the passage from operations on tests to operations on arbitrary atoms.
+
+\section{Scope and conclusion}
+
+Selection and continuation exhaust the ways to sequence computations in this calculus. In the selection form the first computation supplies a value to f. In the continuation form it supplies the final answer. In both, the caller’s inputs travel backwards through f independently of the first computation.
+
+The classification makes different predictions on the two sides. Selection is available at every positive type ending in X. Continuation requires that the inputs factor through unary tests and that their surrounding type carry a comonad. When those inputs are simply n tests, choosing a bind amounts to choosing how test labels compose. Returning an answer additionally forces the unit to designate an identity label.
+
+What remains open here is a description of all selection actions on a general negative list P in terms of algebraic data comparable to the comonad on the continuation side.
+
+All arguments use open $\beta \eta $-equality. Equality in a particular model need not permit cancellation beneath a free head. Constants, recursive definitions, sums and internal polymorphism also change the available normal forms. The results here make no completeness claim for those languages.
+
+\begin{thebibliography}{9}
+
+\bibitem{r1} Martín Escardó and Paulo Oliva. \href{https://www.cs.bham.ac.uk/~mhe/papers/selection-escardo-oliva.pdf}{\emph{Selection Functions, Bar Recursion, and Backward Induction}}. Mathematical Structures in Computer Science 20(2), 127–168, 2010.
+
+\bibitem{r2} Jules Hedges. \href{https://arxiv.org/abs/1503.06061}{\emph{The selection monad as a CPS transformation}}. arXiv:1503.06061, 2015.
+
+\bibitem{r3} Masahito Hasegawa. \href{https://www.kurims.kyoto-u.ac.jp/~hassei/papers/flops02.pdf}{\emph{Linearly Used Effects: Monadic and CPS Transformations into the Linear Lambda Calculus}}. FLOPS, 2002.
+
+\bibitem{r4} \href{https://hackage-content.haskell.org/package/kan-extensions-5.2.8/docs/Control-Monad-Co.html}{\emph{Control.Monad.Co}}. Documentation for kan-extensions 5.2.8.
+
+\bibitem{r5} Benedikt Ahrens and Régis Spadotti. \href{https://drops.dagstuhl.de/storage/00lipics/lipics-vol039-types2014/LIPIcs.TYPES.2014.1/LIPIcs.TYPES.2014.1.pdf}{\emph{Terminal Semantics for Codata Types in Intensional Martin-Löf Type Theory}}. TYPES 2014.
+\end{thebibliography}\end{document}
