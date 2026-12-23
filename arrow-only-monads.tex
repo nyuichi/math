@@ -12,12 +12,12 @@
 \begin{document}
 \thispagestyle{empty}
 \begin{center}
-{\small\scshape Working paper \quad December 2026}\par\medskip
+{\small\scshape Working paper \quad 24 December 2026}\par\medskip
 {\color{ink}\LARGE\bfseries Selection and Continuation Are All You Need\par}
 {\Large A Classification of Arrow-Only Monads\par}
 \end{center}
 \begin{abstract}
-Which monads can be defined using function types alone? We prove that every such monad sequences computations in one of two ways. Selection passes the value chosen by the first computation to the second. Continuation passes the second computation, in a transformed context, to the first. In both cases the context can be prepared without access to the first computation. This independence follows from the monad laws and holds at arbitrary type order in the constant-free simply typed lambda calculus with rank-one type schemes and open $\beta \eta $-equality. The two cases differ sharply in which types they admit. Every positive type ending in the value variable supports selection. A type ending in a fixed answer variable must arise from a definable comonad applied to continuations. For families with n unary tests, the remaining choices of bind correspond exactly to semigroups and monoids, respectively, on n labels.
+Which monads can be defined using function types alone? We prove that every such monad sequences computations in one of two ways. Selection passes the value chosen by the first computation to the second. Continuation passes the second computation, in a transformed context, to the first. In both cases the context can be prepared without access to the first computation. This independence follows from the monad laws and holds at arbitrary type order in the constant-free simply typed lambda calculus with rank-one type schemes and open $\beta \eta $-equality. The two cases differ sharply in which types they admit. Every positive type ending in the value variable supports selection. A type ending in a fixed answer variable must arise from a definable comonad applied to continuations. We characterize selection actions by a natural transformation satisfying two equations that determine the multiplication. For families with n unary tests, the remaining choices of bind correspond exactly to semigroups and monoids, respectively, on n labels. In a separate extension with products we prove uniqueness of ordinary state passing on $S\to(X\times S)$.
 
 \par\smallskip\noindent\textit{Working draft. The arguments have not been mechanized. The abstraction lemma in Section 5.4 warrants particular scrutiny.}\end{abstract}
 \section{Are there other ways to sequence computations?}
@@ -82,7 +82,7 @@ bind m f p =
 
 The second cannot. We will see that every occurrence of X in a continuation-form type must belong to a separate unary continuation. Two X arguments of the same test violate this requirement. This asymmetry is a prediction of the classification, even though the two types differ only in their final atom.
 
-Sections 2 and 3 establish the two forms. Sections 4 and 5 answer the existence question for each form. Section 6 asks how much freedom remains once a type is fixed. There, the distinction between returning a choice and returning an answer becomes precisely the distinction between a semigroup and a monoid.
+Sections 2 and 3 establish the two forms. Sections 4 and 5 answer the existence question for each form. Section 6 asks how much freedom remains once a type is fixed. There, the distinction between returning a choice and returning an answer becomes precisely the distinction between a semigroup and a monoid. Section 7 adds products and proves rigidity for state.
 
 \section{The two forms of sequencing}
 
@@ -245,13 +245,67 @@ The identity law is immediate. Since $u_{f\star g,p}\,=\,u_{g,p}\,\circ \,u_{f,D
 
 For the binary test in Section 1.2, P acts by precomposition in both positions. This gives exactly the function $score$ displayed there. The construction proves existence. Section 6 exhibits two distinct solutions on the same type.
 
+\subsection{Classifying the transfer map}
+
+The factorization above appears to trade one unknown operation for another. Its advantage is that we can specify the admissible $a$ without first choosing a monad. Fix a contravariant functor $P$ on sets. The following data are already determined:
+\[
+ TX=PX\to X,\qquad Tu(m)(q)=u(m(Pu(q))),\qquad \eta_X(x)(p)=x.
+\]
+Functoriality and naturality of the unit follow by substitution. We use $PT$ for the presheaf $X\mapsto P(TX)$. A selection action assigns $D_f:PY\to PX$ to each $f:X\to TY$, extends $P$ on pure arrows, and satisfies (6) with the selection line of (2). We classify actions as data. The recovery of an action from a bare bind in our syntax uses Theorem 1.
+
+\textbf{Theorem 2 (algebraic representation of selection).}
+Selection actions correspond bijectively to natural transformations $a:P\Rightarrow PT$ satisfying
+\[
+ P(\eta_X)a_X=1_{PX},\qquad
+ a_{TX}a_X=P(d_X^a)a_X,\qquad
+ d_X^a(M)(p)=M(a_X(p))(p).
+ \tag{S}
+\]
+Here juxtaposition of maps denotes composition. The last formula defines a function $TTX\to TX$ for every candidate $a$. In particular (S) can be tested before any multiplication has been shown associative. For the arrow calculus the correspondence restricts to definable families and open equations, with lists read componentwise.
+
+\textbf{Proof.} Given an action, take $a_X=D_{\mathrm{id}_{TX}}$ as above. For $u:X\to Y$ the Kleisli composite $\mathrm{id}_{TX}\star(\eta_Y\circ u)$ is $Tu$. Thus
+\[
+ a_X P(u)=D_{Tu}=P(Tu)a_Y .
+\]
+Factoring $D_{\eta_X}$ gives the first equation of (S). Composing $\mathrm{id}_{TTX}$ with $\mathrm{id}_{TX}$ in Kleisli order gives $M\mapsto(p\mapsto M(a_X(p))(p))$. Applying (6) and factoring the resulting action gives the second equation.
+
+Conversely put $D_f=P(f)a_Y$. The unit equation gives $D_{\eta_Y\circ u}=P(u)$. For $f:X\to TY$ and $g:Y\to TZ$, naturality at $g$ and then (S) give
+\[
+\begin{aligned}
+ D_fD_g&=P(f)a_Y P(g)a_Z=P(f)P(Tg)a_{TZ}a_Z\\
+       &=P(d_Z^a\circ Tg\circ f)a_Z=D_{f\star g}.
+\end{aligned}
+\]
+Indeed the function in the last line sends $x,p$ to $g(f(x)(P(g)(a_Z(p))))(p)$. This uses only the displayed formula for $d^a$. Equation (6) now proves the monad laws, and binding with the identity recovers $d^a$ as multiplication. The two translations are inverse by factorization and $P(\mathrm{id})=1$. All steps are equations of terms as well as equations of functions. $\square$
+
+For a \emph{fixed} monad $(T,\eta,\mu)$ the corresponding general construction is familiar. Precomposition with $T^{op}$ on presheaves gives a comonad with counit $P(\eta)$ and comultiplication $P(\mu)$ (working in a larger universe if needed). Its coalgebras on $P$ are exactly extensions of $P$ to the opposite of the Kleisli category, by the same factorization. Here the multiplication itself must be $d^a$. Equation (S) eliminates that extra unknown. It leaves a nonlinear equation on $a$.
+
+\subsection{Higher-order tests and semigroup actions}
+
+Write $e_p(m)=m(p)$. The construction in Section 4.1 corresponds to $a_X(p)=P(e_p)(p)$. Naturality follows from $e_q\circ Tu=u\circ e_{P(u)q}$. The two laws follow from $e_p\eta_X=1$ and $e_p d_X^a=e_p e_{a_X(p)}$.
+
+For instance take $QX=((X\to R)\to B)\to B$ and $P=Q$. A test takes a functional as input. The formulas become
+\[
+\begin{aligned}
+ Q(u)(p)(k)&=p(\lambda h.k(h\circ u)),\\
+ a_X(p)(k)&=p(\lambda h.k(\lambda m.h(m(p)))),\\
+ (D_f p)(k)&=p(\lambda h.k(\lambda x.h(f(x)(p)))).
+\end{aligned}
+\]
+There is also a construction for any contravariant $Q$ and semigroup $I$. Put $PX=(QX)^I$ and $(L_i p)_j=p_{i\cdot j}$. Define
+\[
+ a_X(p)_i=Q(e_{L_i p})(p_i),\qquad (D_f p)_i=Q(f_{L_i p})(p_i),
+ \qquad f_q(x)=f(x)(q).
+\]
+Indeed $L_iD_g p=D_g(L_i p)$ coordinatewise since $L_jL_i=L_{i\cdot j}$. Hence $(f\star g)_{L_i p}=g_{L_i p}\circ f_{L_iD_g p}$, which gives (6) by contravariance. Pure arrows act coordinatewise. For the higher-order $Q$ above, left and right projection on two labels give distinct open terms, using respectively $(p_i,p_i)$ and $(p_1,p_2)$ as evaluation environments. Section 6 proves exhaustiveness for unary tests. We do not assume it for arbitrary $Q$.
+
 \section{Continuation requires a comonad on tests}
 
 Positivity also holds for the second type in Section 1.2. What fails is the extra equation $\eta \,x\,(D_f\,p)=f\,x\,p$. It forces the backward action to transport arbitrary maps between spaces of tests. We first use this fact to recover the shape of the type, then to recover the operations on that shape.
 
 Write $J\,X\,=\,X\,\to \,R$ throughout this section. The standard construction inserts a comonad between the two halves of the continuation adjunction [4]. We prove the converse in the syntax of Section 2.
 
-\textbf{Theorem 2 (reverse representation).} Suppose T ends in the parameter R and admits a monad structure as in Section 2. Up to permutations of curried arguments, there is a finite list W of positive arrow expressions in a fresh atom S and a definable comonad on W such that
+\textbf{Theorem 3 (reverse representation).} Suppose T ends in the parameter R and admits a monad structure as in Section 2. Up to permutations of curried arguments, there is a finite list W of positive arrow expressions in a fresh atom S and a definable comonad on W such that
 \[
 \begin{aligned}
 T(X)&=W(JX)\to R,\\
@@ -359,7 +413,7 @@ By Section 5.3 we have $W(u)=(u\,\circ \,\varepsilon )^{\sharp} $ on test types.
  W(u)\bigl(\Theta(F\circ W(v),p)\bigr)
  =\Theta(u\circ F,W(v)p).
 \]
-This is (12) for $(W(B)\to A)\to W(B)\to W(A)$. Apply Lemma 4 componentwise to $\varepsilon $ and $\Theta $. The resulting operations satisfy (11) at arbitrary atoms because specialization reflects equality. The same argument identifies their induced functor action with W. Taking $\delta _A=(id_W(A))^{\sharp} $ recovers comultiplication, and $F^{\sharp} =W(F)\,\circ \,\delta _B$. This proves necessity in Theorem 2.
+This is (12) for $(W(B)\to A)\to W(B)\to W(A)$. Apply Lemma 4 componentwise to $\varepsilon $ and $\Theta $. The resulting operations satisfy (11) at arbitrary atoms because specialization reflects equality. The same argument identifies their induced functor action with W. Taking $\delta _A=(id_W(A))^{\sharp} $ recovers comultiplication, and $F^{\sharp} =W(F)\,\circ \,\delta _B$. This proves necessity in Theorem 3.
 
 Conversely, given these comonad operations, define the unit and bind by (7). The three equations in (11) give the right unit, left unit and associativity laws, respectively. $\square $
 
@@ -369,7 +423,7 @@ Replace the single binary test of Section 1.2 by two unary tests. Both result ty
 \[
  S_I(X)=(X\to R)^n\to X,\qquad C_I(X)=(X\to R)^n\to R.
 \]
-\textbf{Theorem 3.} With the labels fixed, $\beta \eta $-classes of monad structures on $S_I$ correspond bijectively to semigroup structures on I. Those on $C_I$ correspond bijectively to monoid structures on I.
+\textbf{Theorem 4.} With the labels fixed, $\beta \eta $-classes of monad structures on $S_I$ correspond bijectively to semigroup structures on I. Those on $C_I$ correspond bijectively to monoid structures on I.
 
 For a binary operation on I write $(L_i\,p)_j\,=\,p_{i\cdot j}$. We derive the operation from the syntax in each case.
 
@@ -399,7 +453,7 @@ Conversely, any associative operation satisfies both equations in (13) and gives
 
 \subsection{A distinguished test}
 
-Theorem 2 gives $W(A)=A^I$ for $C_I$. In the pure calculus a counit on this power has to project to a coordinate e. A comultiplication $A^I\,\to \,(A^I)^I$ has to choose one input coordinate for each output pair. Write this choice as $\delta (p)_i(j)=p_{i\cdot j}$. The two counit equations give $e\cdot j=j$ and $i\cdot e=i$. Coassociativity gives precisely the equation above. Conversely each monoid supplies those projections. The operations are recoverable from the unit and bind by Sections 3 and 5, giving the claimed bijection. $\square $
+Theorem 3 gives $W(A)=A^I$ for $C_I$. In the pure calculus a counit on this power has to project to a coordinate e. A comultiplication $A^I\,\to \,(A^I)^I$ has to choose one input coordinate for each output pair. Write this choice as $\delta (p)_i(j)=p_{i\cdot j}$. The two counit equations give $e\cdot j=j$ and $i\cdot e=i$. Coassociativity gives precisely the equation above. Conversely each monoid supplies those projections. The operations are recoverable from the unit and bind by Sections 3 and 5, giving the claimed bijection. $\square $
 
 For one test, both structures are unique. For two tests, the two associative operations returning the left and the right operand already yield different selection binds:
 
@@ -418,6 +472,77 @@ bindRight m f p q =
 
 The second definition uses the same pair for each candidate. The first duplicates the particular test used to score that candidate. Both obey the same single-occurrence constraint on m.
 
+\section{A product result: rigidity of state}
+
+Allow binary products with their open $\beta\eta$ laws in this section. Currying and distributing a function over a product in its codomain reduce a type to a list of arrow types. Bind can use several entries of this list at once. The simplest example with both a value output and a state output already requires an extra argument.
+
+\textbf{Theorem 5 (state).} For a schematic atom $S$ distinct from the value atoms, the only monad structure on $TX=S\to(X\times S)$ in the extended calculus is ordinary state passing.
+
+\textbf{Proof.} Work with the two projections, writing $m=(v,u)$ and $f=(w,r)$, where
+\[
+ v:S\to X,\quad u:S\to S,\quad w:X\to S\to Y,\quad r:X\to S\to S.
+\]
+Write $V(m,f,s),U(m,f,s)$ for the two outputs of bind. Unit must send $x,s$ to $(x,s)$. At type $S$ every long form is generated by
+\[
+ E ::= s\mid u(E)\mid r(v(E),E).
+\]
+Follow the last argument down to $s$ to obtain a word in $u,r$, written outermost first. Under left unit this word loses all $u$'s, and under right unit it loses all $r$'s. We keep the side arguments throughout the proof.
+
+\subsection{What the unit laws leave open}
+
+The only possible value head is $w$ and its first argument must have head $v$. Left unit forces its state argument to have no $r$ on its word. Right unit forces the state supplied to $v$ to have no $u$ on its word. Thus
+\[
+ V(m,f,s)=w(v(A(m,f,s)),u^k(s)),\qquad k\geq0.
+\]
+The word of $U$ contains exactly one of each letter. With $C=C(m,f,s)$ arbitrary, the possibilities are
+\[
+ \mathrm{F}:\ r(v(C),u(s)),\qquad
+ \mathrm{B}:\ u(r(v(C),s)).
+\]
+In particular the unit laws alone place no bound on the side arguments of $C$.
+
+\subsection{Synchronizing the two outputs}
+
+Write $g=(z,t)$, $n=b(m,f)$ and $h(x)=b(f(x),g)$. Subscripts $V,S$ denote projections. Set $e=1$ in F and $e=0$ in B, $l=u^e(s)$ and $x_0=v(C(m,h,s))$. In the state equation of associativity compare the first arguments at the unique $t$ on the last-argument path. In F this is the root on both sides. In B both sides first pass through $u$ and then $r$. The comparison gives
+\[
+ n_V(C(n,g,s))=w(x_0,A(f(x_0),g,l)).
+ \tag{14}
+\]
+Indeed the right side is the input value of the update $t$ inside $h_S(x_0,l)$. In particular we compare \emph{before} specializing $t$. Write $B_0=C(n,g,s)$. Cancelling $w$ and then $v$ gives
+\[
+ A(m,f,B_0)=C(m,h,s),\qquad
+ u^k(B_0)=A(f(x_0),g,l).
+ \tag{15}
+\]
+
+Now put $t(y,s')=s'$, leaving $z$ free. If the word of $C$ has $c$ occurrences of $u$, then $B_0=n_S^c(s)$, since the second update in $C(n,g,s)$ is now the identity. The right side of the second equation is $l$ since the word of $A$ has only second updates. Thus $u^k n_S^c(s)=u^e(s)$. Each copy of $n_S$ contributes an $r$ on the path, forcing $c=0$ and $k=e$. In this specialization $h_S(x,s')=r(x,s')$ for both orders. Since $C$ cannot use the value projection of its second computation, the first equation yields $A(m,f,s)=C(m,f,s)$ as open terms.
+
+Return to free $t$. If the word of $A=C$ is $r^d$, the second equation of (15) compares the words $u^e t^d$ and $t^d u^e$. In F, $e=1$ forces $d=0$. Thus $A=C=s$ and both outputs are exactly those of $f(v(s))(u(s))$. These terms satisfy the laws by substitution.
+
+\subsection{Excluding the reverse order}
+
+In B we have $k=0$. Put $Q=A(n,g,s)$ and $L=A(m,h,s)$. The value equation of associativity is
+\[
+ z(w(v(A(m,f,Q)),Q),s)
+ =
+ z(w(v(L),A(f(v(L)),g,s)),s).
+\]
+Consequently $A(m,f,Q)=L$ and $A(n,g,s)=A(f(v(L)),g,s)$.
+
+Suppose $A$ contains a first value projection. Its word consists only of second updates, so we may choose the side argument of the outermost such update. In the last equality this gives a comparison of $n_V(E_1)$ with the value projection of $f(v(L))$ at $E_2$, with $E_1,E_2$ the substituted arguments at this position. In full,
+\[
+ w(v(A(m,f,E_1)),E_1)=w(v(L),E_2).
+\]
+Hence $A(m,f,E_1)=L=A(m,f,Q)$. Only now set $f=\eta$. Since $A(m,\eta,s')=s'$ and $n=m$, this gives $E_1[f:=\eta]=A(m,g,s)$. But the left side is the argument of $v$ in the chosen side branch of $A(m,g,s)$, a proper subterm. This is impossible. Without a first value projection no second update can occur, so $A=C=s$.
+
+The remaining candidate has $V=w(v(s),s)$ and $U=u(r(v(s),s))$. Put $s'=t(w(v(s),s),s)$. The state sides of associativity are now
+\[
+ u(r(v(s'),s'))\qquad\text{and}\qquad u(r(v(s),s')).
+\]
+These are distinct long forms. This excludes B and proves the theorem. $\square$
+
+The mixed product forces two projections to agree on where the value is read. Neither projection alone expresses that constraint. The theorem concerns a free state atom and uniform terms. It makes no uniqueness assertion for a fixed set with additional operations.
+
 \section{Related work}
 
 Escardó and Oliva [1, Definition 6.3.3 and Lemma 6.3.5] use a parameter-transfer map to construct a selection monad in an enriched setting with a right self-adjoint functor. Hedges [2, §2] compares the two binds through their CPS interpretations. Theorem 1 asks a converse question about definable terms. Starting with an unknown implementation, it derives the position of m and proves that the transfer map cannot depend on m. The two implementations in Section 6 explain why the statement leaves that map unspecified.
@@ -426,13 +551,15 @@ Hasegawa [3] studies translations of effectful computation into a linear lambda 
 
 The adjunction construction discussed in the documentation for Control.Monad.Co [4] provides the forward direction of (7). The Haskell type Co additionally quantifies over answer types. We hold R fixed. The coextension equations on test types fit the theory of relative comonads [5]. The extra steps in our converse are the reconstruction of W from the type tree and the passage from operations on tests to operations on arbitrary atoms.
 
+Hirschowitz and Maggesi [6] study modules over monads. Section 4.2 uses the contravariant counterpart of an action by substitution. For a fixed monad the presheaf formulation follows directly from Kleisli composition. The extra step for selection is to recover multiplication from the proposed action and impose (S) on that action alone.
+
 \section{Scope and conclusion}
 
 Selection and continuation exhaust the ways to sequence computations in this calculus. In the selection form the first computation supplies a value to f. In the continuation form it supplies the final answer. In both, the caller’s inputs travel backwards through f independently of the first computation.
 
 The classification makes different predictions on the two sides. Selection is available at every positive type ending in X. Continuation requires that the inputs factor through unary tests and that their surrounding type carry a comonad. When those inputs are simply n tests, choosing a bind amounts to choosing how test labels compose. Returning an answer additionally forces the unit to designate an identity label.
 
-What remains open here is a description of all selection actions on a general negative list P in terms of algebraic data comparable to the comonad on the continuation side.
+Equation (S) classifies actions for general $P$ without quantifying over monad multiplications. Describing its solutions by simpler data remains open beyond special families. With products, Theorem 5 settles one mixed type. A classification of the possible interactions among arbitrary output components remains open.
 
 All arguments use open $\beta \eta $-equality. Equality in a particular model need not permit cancellation beneath a free head. Constants, recursive definitions, sums and internal polymorphism also change the available normal forms. The results here make no completeness claim for those languages.
 
@@ -447,4 +574,5 @@ All arguments use open $\beta \eta $-equality. Equality in a particular model ne
 \bibitem{r4} \href{https://hackage-content.haskell.org/package/kan-extensions-5.2.8/docs/Control-Monad-Co.html}{\emph{Control.Monad.Co}}. Documentation for kan-extensions 5.2.8.
 
 \bibitem{r5} Benedikt Ahrens and Régis Spadotti. \href{https://drops.dagstuhl.de/storage/00lipics/lipics-vol039-types2014/LIPIcs.TYPES.2014.1/LIPIcs.TYPES.2014.1.pdf}{\emph{Terminal Semantics for Codata Types in Intensional Martin-Löf Type Theory}}. TYPES 2014.
+\bibitem{r6} André Hirschowitz and Marco Maggesi. \href{https://arxiv.org/abs/cs/0608051}{\emph{Modules over Monads and Linearity}}. arXiv:cs/0608051, revised 2007.
 \end{thebibliography}\end{document}
