@@ -1,0 +1,1807 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\newcommand{\llbracket}{[\![}\newcommand{\rrbracket}{]\!]}
+\newcommand{\V}{\mathcal V}
+\newcommand{\C}{\mathcal C}
+\newcommand{\D}{\mathcal D}
+\newcommand{\Set}{\mathbf{Set}}
+\newcommand{\act}{\odot}
+\newcommand{\va}{\mathsf{val}\,}
+\newcommand{\bd}[2]{\mathsf{let}\ #1\ \mathsf{in}\ #2}
+\newcommand{\M}{\triangleright}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\eps}{\epsilon}
+\newcommand{\syn}{\mathsf{Syn}}
+\newcommand{\lang}{\mathsf{Lang}}
+\newcommand{\ev}{\mathrm{ev}}
+\newcommand{\eqv}{\simeq}
+\newcommand{\homset}{\mathrm{Hom}}
+
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{definition}[theorem]{Definition}
+\newcommand{\B}{\mathcal B}
+\newcommand{\E}{\mathcal E}
+\newcommand{\W}{\mathcal W}
+\newcommand{\Tlift}{T^{\top\top}}
+\newcommand{\KL}{\mathsf{Kl}}
+\newcommand{\refle}{\mathsf{reflect}\,}
+\newcommand{\reif}{\mathsf{reify}\,}
+\newcommand{\up}{\triangleleft}
+\newcommand{\op}{\mathrm{op}}
+\newcommand{\pair}[1]{\langle #1\rangle}
+\newcommand{\iso}{\cong}
+\newcommand{\der}[2]{\frac{\displaystyle #1}{\displaystyle #2}}
+\newcommand{\Nat}{\mathrm{Nat}}
+\newcommand{\sub}{\mathsf{Sub}}
+\newcommand{\pred}{\mathsf{Pred}}
+\newcommand{\st}{\mathsf{st}}
+\newcommand{\ret}{\mathsf{return}\,}
+\newcommand{\TT}{\top\top}
+\setcounter{tocdepth}{1}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\title{Logic of Computational Semi-Effects and\\Categorical Gluing for Equivariant Functors}
+\author{Revised manuscript for discussion\\[3pt]\small Based on the 2020 preprint by Yuichi Nishiwaki and Toshiya Asai}
+\date{24 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+How much of the equational logic of computation survives if a language
+can sequence computations but cannot turn a computation into a value?
+We revisit the semi-effect calculus, starting with a decomposition of
+lax logic through an adjunction. Its remaining modality represents the
+addition of a value parameter to a computation judgement. We use this
+representation to construct a small model by the action of contexts on
+open continuations. This proves completeness for strong equivariant
+functors and recovers each small model from its full internal language.
+We give a second account of the construction by presheaf enrichment
+and develop gluing along lax equivariant functors by change of base.
+Gluing over generalized elements retains an actual value witness for
+a modal computation. It yields open extraction and a relative purity
+theorem. Finally we characterize when predicate transformers obtained
+from monad liftings compose exactly under Kleisli composition, and
+calculate the criterion for exceptions, finite choice, state and
+continuations.
+\end{abstract}
+{\small
+\makeatletter
+\renewcommand*\l@section[2]{\addpenalty{-100}\vskip .32em\@dottedtocline{1}{0em}{1.9em}{\bfseries #1}{#2}}
+\makeatother
+\tableofcontents}
+\newpage
+\section{The missing arrow}
+In the syntax of Nishiwaki and Asai \cite{NA}, a computation can take a
+value parameter $x:X$ or consume an input $z:\M X$. The term $\va x$
+translates the first interface into the second. What could translate in
+the other direction? A value term cannot inspect $z$. Yet given any
+continuation $N$ using $x$, the expression $\bd{x=z}{N}$ consumes $z$.
+The distinction between returning a value and acting on a continuation
+explains the obstruction in Remarks 12, 16 and 29 of \cite{NA}.
+
+We use the connection between actions and presheaf enrichment described
+by Staton \cite[Proposition 2.7 and Section 3]{Staton}. The specific issue
+here is that only the modal inputs initially have a representation law.
+We give the construction in elements, including the extra naturality
+condition that makes it work with open terms. All signatures and axiom
+sets are small. We suppress canonical product and action constraints,
+and use concatenation for products of syntactic contexts.
+
+
+The old category expressly gave the hom-set from $(1,\M X)$ to
+$(X,\eps)$ no elements. We retain both objects. Our arrows quantify
+over a result type and a further value context. Without the latter
+one cannot define the action on an arrow by extending its environment.
+The proof explains precisely which hom-sets still consist of terms.
+
+There are two uses of continuations here. In the term model we test
+a context against every result type and require naturality under
+postcomposition. In lifting a monad to predicates we can fix a single
+observation and ask only whether a test succeeds. The former yields
+an equality of arrows. The latter generally gives an implication.
+
+\subsection{Scope of the revision}
+We reconcile the two printed rules for constants in \cite{NA} and
+replace its commuting conversion. Completeness and recovery concern
+these explicit rules. Sections~\ref{sec:examples} and \ref{sec:glue}
+treat applicatives and general change of base independently of
+completeness. Section~\ref{sec:witness} returns to syntax.
+Section~\ref{sec:tt} compares lifting constructions, including
+hypotheses on the unit and multiplication that are invisible in a
+calculation on objects. Appendix~\ref{sec:audit} locates the changes
+against the original numbering. All arguments are equational. We
+assume no reduction strategy or observational adequacy result.
+
+\section{From lax logic to a single computation input}
+\subsection{Introduction, elimination and the target judgement}
+For a connective, local soundness asks whether eliminating a freshly
+introduced proof reduces to a proof using the original data. Local
+completeness asks for an expansion recovering an arbitrary proof from
+its eliminations. The familiar beta and eta equations for products meet
+these tests. A separate question is which conclusions an elimination
+is allowed to establish. This distinction matters for the modality of
+propositional lax logic \cite{FM,Bierman,PD}. Consider
+\[
+ \der{G\vdash X}{G\vdash\Diamond X}
+ \qquad
+ \der{G\vdash\Diamond X\quad G,x:X\vdash\Diamond Y}
+      {G\vdash\Diamond Y}.
+\]
+The term assignments are return and sequencing. The second rule licenses
+a continuation whose conclusion is modal. Elimination into an arbitrary
+value conclusion would license extraction of $X$ itself by choosing
+the continuation $x$. For the exception monad this would require, at
+$X=\varnothing$, a function from exceptions to the empty set.
+The restriction records genuine information. Whether to call it
+instability depends on the formulation of the judgements. We make the
+restriction visible in the judgement, following the approach to
+adjunctions of Benton \cite{Benton} and the separation of values and
+computations in Moggi and Levy \cite{Moggi,Levy}.
+
+\subsection{The simple adjoint calculus (SAC)}
+First require exactly one input. Form mutually inductive types
+\[
+ X ::= \sigma\mid\up A,\qquad A ::= b\mid\M X.
+\]
+Write $V(X,Y)$ for $x:X\vdash_v v:Y$, $O(X,A)$ for
+$x:X\mid\cdot\vdash_c M:A$, and $D(A,B)$ for
+$\cdot\mid z:A\vdash_c K:B$. The letter $O$ stands for an oblique
+arrow in the terminology of \cite{Levy}. In the rules below $I(a,A)$
+means $O(X,A)$ for a value source $a=X$, or $D(B,A)$ for a computation
+source $a=B$. Primitives have profiles $f:X\to Y$, $g:A\to B$
+and $h:X\rightsquigarrow A$. The term formation rules are
+\[
+\begin{gathered}
+ x\in V(X,X)\qquad z\in D(A,A)\\[3pt]
+ \der{v\in V(W,X)}{f(v)\in V(W,Y)}\quad
+ \der{v\in V(W,X)}{h(v)\in O(W,A)}\quad
+ \der{M\in I(a,A)}{g(M)\in I(a,B)}\\[5pt]
+ \der{v\in V(W,X)}{\va v\in O(W,\M X)}
+ \qquad
+ \der{M\in I(a,\M X)\quad N\in O(X,A)}
+      {\bd{x=M}{N}\in I(a,A)}\\[5pt]
+ \der{N\in O(X,A)}{\reif N\in V(X,\up A)}
+ \qquad
+ \der{v\in V(X,\up A)}{\refle v\in O(X,A)} .
+\end{gathered}
+\]
+Throughout, $\bd{x=M}{N}$ abbreviates $\mathsf{let\ val}\ x:=M\
+\mathsf{in}\ N$. The continuation has just the newly bound variable.
+The single input of the scrutinee is not also an input of the body.
+
+Close equations under typed congruence, equivalence and both sorts
+of substitution. Impose
+\begin{align*}
+ \refle(\reif N)&=N,& \reif(\refle v)&=v,\\
+ \bd{x=\va v}{N}&=N[v/x],&
+ \bd{x=M}{\va x}&=M,\\
+ K[(\bd{x=M}{N})/z]&=\bd{x=M}{K[N/z]}&&
+\end{align*}
+where $K\in D(A,B)$ and bound variables are fresh. The last equation
+is postcomposition. A continuation which itself sequences its input
+gives associativity.
+
+\begin{theorem}[The one-input fragment]\label{sac}
+SAC equations are sound and complete for adjunctions $F\dashv U$
+between ordinary categories with interpretations of the primitives.
+\end{theorem}
+\begin{proof}
+Interpret $V,D,O$ by $\V(X,Y),\C(A,B),\C(FX,A)$ respectively.
+Variables denote identities. Primitives $f,g$ act by composition,
+$h(v)$ denotes $h\circ Fv$, and $\va v$ denotes $Fv$.
+For either source the let denotes $N\circ M$. Reification and
+reflection are the two adjunction bijections. Substitution on the
+value side of $O$ is precomposition by $Fv$ by naturality of
+transposition. On the computation side it is composition. This proves
+soundness, including the last equation by associativity.
+
+Conversely use $V,D$ modulo provable equality as the two categories.
+Substitution gives identities and associative composition, and $O$
+is contravariant in its value argument and covariant in its computation
+argument. The actions commute by substitution interchange. There are
+bijections, initially natural in the unrepresented slot,
+\[
+ D(\M X,A)\xrightarrow{\ \alpha\ } O(X,A)
+ \xleftarrow{\ \beta\ } V(X,\up A),\qquad
+ \alpha(K)=K[\va x/z],\quad\beta(v)=\refle v .
+\]
+The inverse of $\alpha$ sends $N$ to $\bd{x=z}{N}$.
+One composite is beta. For the other, move $K$ outside the let
+and apply eta. The inverse of $\beta$ is reification. Naturality
+in $A$ for $\alpha$ follows by composition, and naturality in $X$
+for $\beta$ by value substitution.
+
+Define $Fv$ by $\alpha(Fv)=\va v$, and $Uk$ by
+$\beta(Uk)=k[\refle x/z]$. The equation
+$\alpha(K\circ Fv)=\alpha(K)[v/x]$ follows by substituting
+$\alpha(Fv)$ for the input of $K$. Dually
+$\beta(Uk\circ v)=k[\beta(v)/z]$. These identities and injectivity
+give the functor laws and the missing naturalities. Thus
+$\beta^{-1}\alpha$ exhibits the adjunction. Interpret each
+$h$ by $\alpha^{-1}(h(x))$. Induction recovers every term, using
+$\alpha^{-1}(N)[M/z]=\bd{x=M}{N}$ and applying $\alpha$ if the
+source is a value. The model validates the theory by the quotient
+and reflects its equations.
+\end{proof}
+
+\subsection{What the decomposition retains}
+Write $T=\up\M$. In the one-input metalanguage the translation is
+\[
+ \ret v=\reif(\va v),\qquad
+ \mathsf{seq}(m,x.n)=
+ \reif(\bd{x=\refle m}{\refle n}).
+\]
+The final reflection is needed because $n$ is a value of type $TY$.
+For left identity cancel $\refle\reif$ and use let beta. For right
+identity the body reduces to $\va x$, after which let eta and
+$\reif\refle$ apply. For associativity cancel the inner
+$\refle\reif$ on each side and apply postcomposition with
+$K=\bd{y=z}{\refle l}$. Semantically this is the monad $UF$.
+Every monad has its Kleisli resolution, but the composite does not
+name all objects of an arbitrary resolving computation category.
+
+We now remove $\up$, reification and reflection. We admit a cartesian
+context of parameters, which can be copied, and retain at most one
+computation input, which cannot. Thus a continuation can reuse the
+environment of a sequencing step. This change calls for an action of
+the value category. It does not require a right adjoint, nor does the
+one-input theorem alone prove completeness after the change.
+\section{The semi-effect calculus (SEC)}
+Value types are generated by sorts, $1$ and binary products. Computation
+types are base sorts $b$ and $\M X$ for value types $X$. Values form the
+ordinary cartesian equational calculus with finitary operations, product
+beta and eta, and terminal uniqueness. Write $D_G(A,B)$ for terms
+$G\mid z:A\vdash M:B$ modulo derivable equality and $P_G(B)=D_G(\eps,B)$
+for the empty computation input. Here $\eps$ is a context marker.
+Before quotienting, the computation rules are exactly
+\[
+\begin{gathered}
+ z\in D_G(A,A),\qquad \va v\in P_G(\M X)\quad(v:G\to X),\\
+ h(v)\in P_G(B),\qquad g(v,M)\in D_G(a,B)\quad(M\in D_G(a,A)),\\
+ \bd{x=M}{N}\in D_G(a,B)
+ \quad(M\in D_G(a,\M X),\ N\in P_{G X}(B)).
+\end{gathered}
+\]
+Here $a$ ranges over inputs including $\eps$, and $v$ in an operation
+denotes a tuple of the prescribed sorts. The signatures of $h,g$ are
+respectively $(U\mid\eps)\to B$ and $(U\mid A)\to B$. Terms are taken up
+to renaming of bound variables. In addition to theory axioms, congruence
+and capture-avoiding substitutions, impose
+\begin{align}
+ \bd{x=\va v}{N}&=N[v/x],\\
+ \bd{x=M}{\va x}&=M,\\
+ K[(\bd{x=M}{N})/z]&=\bd{x=M}{K[N/z]}.\label{cc}
+\end{align}
+In (\ref{cc}), $K\in D_G(B,C)$ and $x$ is fresh for $K$.
+This replaces the conversion in Definition 35 of \cite{NA}. Moving a
+context from the scrutinee outside the whole bind would, even for the
+identity model on finite sets, force arbitrary unary endomorphisms to
+commute (take negation and constant false). We also restrict $h$ in
+Definition 33 to empty input. For the trivial action of the terminal
+category on a discrete two-object category, a constant at one object
+cannot consume an input at the other.
+
+\subsection{Structural rules and the two sorts of substitution}
+For clarity the underlying value judgement $G\vdash_v v:X$ has
+the following rules, where $\vec v:\vec X$ abbreviates a list of
+premises in the same context and nullary operations are permitted:
+\[
+\begin{gathered}
+ \der{x:X\in G}{G\vdash_v x:X}\quad
+ \der{G\vdash_v\vec v:\vec X\quad f:\vec X\to Y}
+ {G\vdash_v f(\vec v):Y}\quad G\vdash_v\langle\rangle:1,\\[4pt]
+ \der{G\vdash_v v:X\quad G\vdash_v w:Y}
+ {G\vdash_v\pair{v,w}:X\times Y}\qquad
+ \der{G\vdash_v u:X_1\times X_2}{G\vdash_v\pi_i u:X_i}.
+\end{gathered}
+\]
+A signature fixes both families of sorts and the three classes of
+operation symbols with their arities. A theory adds pairs of parallel
+judgements as equations. Its deductive closure is the least family
+of equivalence relations containing those pairs and the displayed laws,
+stable under all constructors and both substitutions. In particular
+$\pi_i\pair{v_1,v_2}=v_i$, $\pair{\pi_1u,\pi_2u}=u$ and $v=\langle
+\rangle$ at $1$ are equations, not type conversions. For uniqueness
+of typing we use disjoint names with fixed profiles.
+
+\begin{lemma}\label{substitution}
+Each well-typed term has a unique result type in a fixed context.
+Each nonempty computation input occurs exactly once. If $u:H\to G$
+is a value tuple, $M\in D_G(a,A)$ and $K\in D_G(A,B)$, then
+\[
+ M[u]\in D_H(a,A),\qquad K[M/z]\in D_G(a,B),\qquad
+ K[M/z][u]=K[u][M[u]/z].
+\]
+Computation substitution is associative and unital. Value weakening,
+exchange and contraction are admissible.
+\end{lemma}
+\begin{proof}
+For typing, invert the last constructor. In a let, the scrutinee fixes
+the type of the new binder and hence the context for the second
+induction hypothesis. Only the variable rule introduces a computation
+input. Both $g$ and let propagate the input through one premise. The
+other rules cannot use it.
+
+Value substitution acts componentwise on all constructors except a let,
+where it acts on the body by $u^+=u\times\id_X$ after freshening:
+\[
+ (\bd{x=L}{N})[u]=\bd{x=L[u]}{N[u^+]}.
+\]
+For an input-dependent term there are exactly three cases:
+\begin{align*}
+ z[M/z]&=M,\\
+ g(v,L)[M/z]&=g(v,L[M/z]),\\
+ (\bd{x=L}{N})[M/z]&=\bd{x=L[M/z]}{N}.
+\end{align*}
+In the last equation the body has empty input. These formulas prove
+typing by induction. For interchange the last case on both sides is
+$\bd{x=L[u][M[u]/z]}{N[u^+]}$ by the hypothesis on $L$.
+For $g$ both sides substitute $v[u]$ and use the induction hypothesis
+on $L$. The variable equation is immediate. The same three cases
+prove associativity by descending through the unique occurrence.
+For values, $(u v)^+=u^+v^+$ supplies the binder case of associativity.
+Projections, permutations and diagonals give the structural rules.
+\end{proof}
+
+Thus tuples of value terms modulo equality form a category with
+strictly associative concatenation. An individual product type and the
+corresponding two-entry context are canonically isomorphic by pairing
+and projections. We use these isomorphisms whenever a context appears
+in a type position.
+
+\section{Actions and the semantics of sequencing}
+\subsection{Actions, strengths and transformations}
+For a monoidal category $(\mathcal M,\otimes,I)$ an action on $\C$
+is a bifunctor with natural isomorphisms
+$\lambda_A:I\act A\to A$ and
+$a_{X,Y,A}:(X\otimes Y)\act A\to X\act(Y\act A)$.
+The two expansions of $((X\otimes Y)\otimes Z)\act A$ to
+$X\act(Y\act(Z\act A))$ agree after inserting the monoidal associator.
+Expansion followed by removing $I$ in either position agrees with the
+corresponding unitor. These are the module pentagon and triangles.
+An ordinary monoid action on a set results when both categories are
+discrete. The tensor itself gives the regular action. We use the
+standard coherence convention of \cite{JK,CG}.
+
+A lax equivariant functor $H:\C\to\D$ has natural maps
+$\chi_{X,A}:X\act HA\to H(X\act A)$ satisfying
+\[
+ H\lambda\,\chi_{I,A}=\lambda,\qquad
+ Ha\,\chi_{X\otimes Y,A}=
+ \chi_{X,Y\act A}(X\act\chi_{Y,A})a .
+\]
+It is strong if these maps are invertible and strict if they are
+identities. A transformation $\theta:H\to K$ is equivariant if
+$\theta_{X\act A}\chi^H_{X,A}=\chi^K_{X,A}(X\act\theta_A)$.
+Composition has comparison $K\chi^H\circ\chi^K$. Substitution of
+the two equations proves the laws for this composite and the
+interchange law is that of ordinary natural transformations.
+Thus we may speak of monads and adjunctions in the resulting
+2-category. On the regular cartesian action the monads with lax
+equivariant underlying functor and equivariant unit and multiplication
+are precisely strong monads \cite{Kock}. Their strength need not
+be invertible.
+
+\subsection{Models and their distinguished object}
+
+
+A model consists of a cartesian category $\V$, a left $\V$-actegory
+$\C$, and $F:\V\to\C$ with coherent natural isomorphisms
+$\phi_{G,X}:G\act FX\to F(GX)$. Interpret $\M X$ by $FX$ and put
+\[
+ S_G(A)=G\act A,\qquad S_G(\eps)=FG.
+\]
+Interpret a computation by an arrow $S_G(a)\to B$, and each primitive
+by an arrow at its declared context. For a value substitution $u:H\to G$
+write $s_u$ for $u\act A$ or $Fu$. Define
+$d_G^a:S_G(a)\to G\act S_G(a)$ by the diagonal acting on $A$,
+or $\phi_{G,G}^{-1}F\Delta_G$ for empty input. For $k:G\act B\to C$
+and $m:S_G(a)\to B$ set
+\[
+ k *_G m=k(G\act m)d_G^a.
+\]
+Variables discard the parameter, $h(v)=hFv$, $g(v,M)=(g\,s_v)*_G M$,
+$\va v=Fv$, and bind denotes $(N\phi_{G,X}) *_G M$.
+
+
+\begin{proposition}\label{orbit}
+Evaluation at $1$ identifies the category of strong equivariant functors
+out of the regular cartesian action and equivariant transformations with
+$\C$ up to equivalence.
+\end{proposition}
+\begin{proof}
+An object $S$ gives $X\mapsto X\act S$ with strength the inverse
+associator. An arrow $q$ gives $X\act q$. The unit comparison is
+$\lambda_S$. In the other direction
+$\rho_X=F(r_X)\phi_{X,1}:X\act F1\to FX$, where $r_X:X1\to X$,
+is natural and invertible. Expanding at $XY$ by the strength law gives
+$\rho_{XY}a^{-1}=\phi_{X,Y}(X\act\rho_Y)$.
+Equivariance of a transformation at $(X,1)$ says that these comparisons
+intertwine it with the action on its component at $1$.
+\end{proof}
+So a model can equally be described by a distinguished object $S$.
+The computation input $\eps$ denotes $S$ in the absence of parameters.
+The map $G\act A\to FG$ needed for arbitrary weakening would require
+extra data. This is the semantic reason for the input discipline.
+
+\subsection{Environments as a comonad}
+For fixed $G$, $G\act-$ is a comonad, with counit
+$e_A=(!\act A)$ followed by the unitor and comultiplication
+$\delta_A=(\Delta_G\act A)$ followed by the associator.
+A computation with an input is a co-Kleisli arrow for this comonad.
+At empty input the object $FG$ has a coalgebra $d_G^\eps$.
+Indeed it is the cofree coalgebra on $F1$ transported by $\rho_G$.
+A useful way to check types is to expand one interpretation, where
+$m:FG\to FX$ and $n:F(GX)\to B$:
+\[
+ FG\xrightarrow{F\Delta}F(GG)
+ \xrightarrow{\phi^{-1}}G\act FG
+ \xrightarrow{G\act m}G\act FX
+ \xrightarrow{\phi}F(GX)\xrightarrow{n}B.
+\]
+For a computation input $A$ the first two arrows are replaced by
+$\delta_A$. The environment is copied before evaluating the
+scrutinee. The computation input is never copied.
+
+\begin{lemma}
+These interpretations respect substitution and all three equations.
+\end{lemma}
+\begin{proof}
+The maps $d$ satisfy counitality, coassociativity and
+$d_G^a s_u=(u\act s_u)d_H^a$. For ordinary inputs these are the
+projection, repeated diagonal and naturality laws for products. For
+empty input, transport along $\phi$ and its iterates gives $F$ applied
+to those same laws. Thus both associations of a triple composite expand to
+\[
+ l(G\act k)(G\act G\act m)(G\act d_G^a)d_G^a,
+\]
+and reindexing preserves $*$. In particular with $p:GX\to G$,
+\[
+ (k *_G (N\phi_{G,X}))=(k[p]*_{GX}N)\phi_{G,X}.
+\]
+Indeed $(p\act FGX)d_{GX}^{\eps}\phi_{G,X}=
+(G\act\phi_{G,X})d_G^{FX}$, since both duplicate $G$ and retain one $X$.
+This proves (\ref{cc}) by associativity. Reindexing a bind uses the
+same naturality of $d$ and $\phi$ with $u\times X$. Substitution for a
+computation input is $*$ by induction: the variable uses the counit,
+and the $g$ and bind cases use associativity since their input occurs
+only in the argument and scrutinee respectively. Finally
+$\phi_{G,X}(G\act Fv)d_G^\eps=F\langle\id,v\rangle$ gives beta, and
+$F\pi_2\,\phi_{G,X}$ is the counit by unit coherence, giving eta.
+\end{proof}
+
+
+\begin{theorem}[Soundness]
+If a model validates the axioms of $T$, it identifies every pair
+of terms equated by $T$.
+\end{theorem}
+\begin{proof}
+The preceding lemma handles the generating laws and closure under
+substitution. Each constructor is a function on the prescribed
+hom-sets, so it respects equality. The remaining rules are those
+of an equivalence relation and the cartesian equations.
+\end{proof}
+
+\section{How much sequencing is available?}\label{sec:examples}
+\subsection{Kleisli and Freyd models}
+For a monad $(T,\eta,\mu)$ on $\V$ write $k^\#=\mu\,Tk$.
+A strength $\st_{X,Y}:X\times TY\to T(X\times Y)$ satisfies the
+lax equivariance axioms and
+\[
+ \st(X\times\eta)=\eta,\qquad
+ \st(X\times\mu)=\mu\,T\st\,\st_{X,TY}.
+\]
+Give $\KL(T)$ the action by products on objects and, for $u:X\to X'$
+and $f:A\to TB$, by
+$\st_{X',B}(u\times f)$ on arrows. For the identity, the first
+strength equation gives $\eta$. For composable $f,g$, expanding
+$\st(X\times(\mu\,Tg\,f))$ by the second equation and naturality
+gives $(\st(X\times g))^\#\st(X\times f)$. Naturality handles the
+value arrows, and the strength axioms give the action coherence.
+Thus the pure inclusion $J_Tv=\eta v$ is strictly equivariant.
+The empty-input semantics becomes
+\[
+ \llbracket\va v\rrbracket=\eta v,\qquad
+ \llbracket\bd{x=M}{N}\rrbracket=
+ \llbracket N\rrbracket^\#\st\pair{\id,\llbracket M\rrbracket}.
+\]
+Here the same symbol for an object on both sides of $J_T$ is justified
+by identity on objects.
+
+More generally the action presentation of a Freyd category uses an
+identity-on-objects functor with compatible action \cite{Staton}.
+One can always restrict a model to the objects $FX$ by taking
+$\C_F(X,Y)=\C(FX,FY)$ and transporting the action by $\phi$.
+On arrows it is $\phi_{X',Y'}(u\act k)\phi_{X,Y}^{-1}$.
+The comparison into $\C$ is fully faithful and need not be essentially
+surjective. For example take $\V=1$ and $\C$ discrete with two objects
+and the unit action. Selecting one object leaves an entire computation
+sort outside this image. Conversely, if the language contains only
+modal computation types, the above restriction preserves all its
+judgements. Extra computation sorts are therefore important for the
+expressivity claim. Nothing here implies the existence of a right
+adjoint to $F$.
+
+\subsection{Applicatives give arrows of static shape}
+Work in sets to display elements. An applicative functor $L$ supplies
+$e\in L1$ and natural ordered pairings
+$p:LA\times LB\to L(A\times B)$ satisfying unit and associativity
+up to the product comparisons \cite{McB,LWY,RJ}. Write
+$\mathsf{pure}(a)=L(\lambda * .a)(e)$. A static arrow $A\to B$ is
+an element of $L(B^A)$. Its effect structure is selected before
+the argument $a$ is supplied. For arrows $f,g$ in execution order put
+\[
+ \id_A^L=\mathsf{pure}(\id_A),\quad
+ g\circ_L f=L((h,k)\mapsto k\circ h)\,p(f,g),\quad
+ u\act f=L(h\mapsto u\times h)(f).
+\]
+In the two triple composites, associativity of $p$ places the same
+three functions in the same order and both maps send them to
+$l\circ k\circ h$. Its unit laws prove the identity equations.
+Naturality of $p$ reduces bifunctoriality to
+$(v\times k)(u\times h)=(vu)\times(kh)$. Product constraints are
+pure and natural by the same argument. Pure functions compose by
+the unit law and naturality, so their embedding is strict equivariant
+with this action. No symmetry of $p$ has been used.
+
+Suppose the scrutinee and body denote $m\in L(X^G)$ and
+$n\in L(B^{G\times X})$. Substitution into the semantic formula gives
+\[
+ L\big((h,k)\mapsto(\gamma\mapsto k(\gamma,h(\gamma)))\big)\,p(m,n).
+\]
+One can use the computed $x$ inside the function $k$. One cannot use
+it to choose the outer $L$-structure of $n$. For comparison, a
+Kleisli body is a function $G\times X\to TB$. This distinction
+explains why the surface syntax can bind names in an applicative
+model without defining a polymorphic monadic bind for $L$.
+
+\subsection{A ZipList calculation}
+Let $LA$ consist of finite and infinite lists indexed by initial
+segments of the natural numbers. Use pointwise pairing up to the
+shorter length and an infinite unit list. The initial segment of a
+triple pairing is the intersection of the three segments, proving
+associativity. Let $\ell,r$ be nullary modal primitives at integers,
+interpreted by lists of constant functions with respective entries
+$[1,2,3]$ and $[4,5]$. The term
+\[
+ \bd{x=\ell}{\bd{y=r}{\va(x+y)}}
+\]
+gives $[5,7]$ after evaluation at the unique argument. Reversing the
+two draws while retaining $x+y$ gives the same list because zip
+respects symmetry. This equation fails in a writer model recording
+distinct letters for the two draws. With $r$ replaced by $\va(x+1)$
+we get $[3,5,7]$ by beta and pointwise mapping. This is dependency
+of the returned data. Choosing a different list length for every
+$x$ would require a different construction. In particular a primitive
+at profile $X\rightsquigarrow\M Y$ is interpreted by $L(Y^X)$,
+so assigning an arbitrary function $X\to LY$ to it is ill-typed.
+This is the semantic qualification needed when comparing SEC with
+the syntactic dependency analysis of ApplicativeDo \cite{Marlow}.
+
+\section{Completion by continuations}
+Take $\V$ to be the value context category of a theory $T$. Substitution
+makes each $D_G$ a category on computation types, with a covariant
+action on $P_G$ by postcomposition. Value substitution preserves these
+operations by the substitution interchange law. The maps
+\begin{equation}\label{repr}
+ D_G(\M X,R)\ \rightleftarrows\ P_{GX}(R),\qquad
+ K\mapsto K[\va x/z],\qquad N\mapsto\bd{x=z}{N}
+\end{equation}
+are inverse by beta in one direction and (\ref{cc}) followed by eta in
+the other. They commute with parameter substitution and postcomposition
+by $L\in D_G(R,S)$ weakened over $X$, by substitution and (\ref{cc}).
+
+
+\subsection{A judgement model with only left adjunctives}
+Let $G$ vary in the value category. The preceding data are an
+identity-on-objects indexed category $D$, an indexed family $P$ with
+postcomposition, and chosen representations (\ref{repr}). In detail,
+for $\sigma:H\to G$ and $L\in D_G(R,S)$ the forward map $\alpha$
+of (\ref{repr}) satisfies
+\[
+ \alpha(K[\sigma])=\alpha(K)[\sigma\times X],\qquad
+ \alpha(L\circ K)=L[\pi_G]\circ\alpha(K).
+\]
+Inverting these equations gives exactly the corresponding rules for
+the inverse $\psi$. For example,
+\[
+ \psi(L[\pi_G]\circ N)=\bd{x=z}{L[N/w]}
+ =L[(\bd{x=z}{N})/w]=L\circ\psi(N).
+\]
+The equality uses freshness and (\ref{cc}), even if $L$ itself has
+a long sequence of lets.
+
+This is Levy's left adjunctive law \cite[Definition 5.2, (10)]{Levy}.
+His oblique hom $O_{G\times X}R$ is our $P_{GX}(R)$ and his stack
+hom $D_G(FX,R)$ is our $D_G(\M X,R)$. We require neither his right
+adjunctives nor a computation type denoting an arbitrary context
+$(X,A)$. In particular, representing the special family on the
+right of (\ref{repr}) does not supply an object representing
+$R\mapsto D_{GX}(A,R)$ for general $A$.
+
+\subsection{Tests for a context}
+Think of a term in $D_{GY}(b,R)$ as a consumer of $(Y,b)$ with
+fresh parameters $G$. Prepending a computation should turn such a
+test into one for its source. The following construction keeps
+precisely the uniformity in $G$ and $R$ needed by substitution.
+
+Use objects $(X,a)$. An arrow $f:(X,a)\to(Y,b)$ is a family
+\[
+ f_{G,R}:D_{GY}(b,R)\to D_{GX}(a,R)
+\]
+commuting with substitutions in $G$ and postcomposition by terms
+$L\in D_G(R,S)$ weakened over $Y$ and $X$ respectively. Compose these
+functions in reverse order. Identities and associativity follow pointwise.
+Act by prefixing $Z$ to $X$, with $(Z\act f)_{G,R}=f_{GZ,R}$.
+Postcomposition over $G$ is allowed over $GZ$ by weakening. On an arrow
+$u:Z\to Z'$ act by substitution along $G u X$. Interchange is
+exactly substitution naturality. Concatenation makes this action strict.
+Set $FX=(X,\eps)$ and act on value arrows by substitution. Then
+$Z\act FX=F(ZX)$ strictly, also on arrows.
+
+
+For reference, if $K$ tests $(Y,b)$, the naturality requirements are
+\begin{align}
+ f_{H,R}(K[\sigma\times Y])&=f_{G,R}(K)[\sigma\times X],\label{n1}\\
+ f_{G,S}(L[\pi_G]\circ K)&=L[\pi_G]\circ f_{G,R}(K).\label{n2}
+\end{align}
+In (\ref{n2}) the two projections have different domains.
+For example, applying $Z\act f$ and then changing $Z$ along $u$
+is the same as changing $Z$ on the test first, since (\ref{n1})
+applies to $\id_G\times u$. Prefixing twice replaces $G$ by $GZW$,
+giving the associativity constraint literally. For non-strict choices
+of products these calculations include the unique rebracketings.
+
+Notice the direction of (\ref{n2}). It quantifies over postcomposition
+by terms which may depend on $G$ but cannot inspect $Y$ separately.
+Allowing a dependence on $Y$ on the left would leave no corresponding
+operation on the right. Conversely, testing only closed $L$ would
+invalidate the last step of the next proof.
+
+\begin{lemma}\label{yon}
+For $JB=(1,B)$ there are bijections
+$\C((X,a),JB)\cong D_X(a,B)$.
+Moreover $i_X:FX\cong J(\M X)$.
+\end{lemma}
+\begin{proof}
+Send $f$ to $f_{1,B}(z)$ and $M$ to $\widehat M:K\mapsto K[M/z]$,
+weakening to the combined context. Evaluation at $z$ returns $M$.
+Conversely weaken $f_{1,B}(z)$ to $G$ by naturality, then postcompose
+by $K\in D_G(B,R)$ to obtain $f_{G,R}(K)$. The components of $i_X$
+and its inverse are precisely (\ref{repr}).
+\end{proof}
+
+\begin{theorem}\label{complete}
+For each theory the resulting small strict model $\syn(T)$ reflects
+and validates exactly the derivable equations. Consequently the calculus
+is complete for strong equivariant models.
+\end{theorem}
+
+\begin{proof}
+First interpret the value fragment in its own context category.
+Induction on variables, tupling, projections, unit and primitive
+application shows that a value tuple $u$ denotes its class $[u]$.
+Interpret each computation sort $b$ by $Jb$ and every $\M X$ by
+$FX$. There are isomorphisms
+\[
+ e_b=\id_{Jb},\qquad e_{\M X}=i_X,\qquad
+ e_{G,A}=G\act e_A,\qquad e_{G,\eps}=\id_{FG}.
+\]
+The last two identify semantic contexts with pairs. The equation
+to prove for every $G\mid a\vdash M:B$ is
+\begin{equation}\label{self}
+ e_B\llbracket M\rrbracket e_{G,a}^{-1}=\widehat M.
+\end{equation}
+A primitive with generic term $L$ at profile $(U,a)\to B$ is
+interpreted by $e_B^{-1}\widehat L e_{U,a}$. This defines the
+interpretation without assuming the theory axioms in the new model.
+To establish (\ref{self}) test the left side at an arbitrary
+$K\in D_H(B,R)$. Below, disjoint lists of value variables are combined
+by weakening before substitution. Use $w$ for the hole in $K$.
+
+\paragraph{Input.}
+For $z:A$, naturality of the action unitor reduces the transported
+arrow to the projection $(G,A)\to(1,A)$. Applied to a test it weakens
+$K$ to $HG$ and renames its hole $z$. This is $\widehat z(K)$.
+
+\paragraph{Primitives.}
+For $h(v)$ the generic test $K[h(u)/w]$ is reindexed by
+$\id_H\times v$, giving $K[h(v)/w]$. For $g(v,M)$ the generic
+primitive first produces $K[g(u,z)/w]$. Substituting the value tuple
+uses one copy $G_1$ of $G$, giving $K[g(v_1,z)/w]$. By induction,
+the action of the argument in the other copy $G_2$ substitutes
+$M_2$ for $z$. Finally the map $d_G^a$ acts by substituting the same
+value tuple for both copies of $G$. This yields $K[g(v,M)/w]$.
+The transport isomorphisms at the intermediate computation type
+cancel by functoriality of $G\act-$, and $d$ commutes with transport
+by naturality. This works for either choice of input because $d$
+in our strict model is parameter duplication in both cases.
+
+\paragraph{Return.}
+The test for $i_X Fv$ is transformed first by $i_X$ into
+$K[\va x/w]$ and then by $Fv$ into $K[\va v/w]$.
+
+\paragraph{Sequencing.}
+Write $M\in D_G(a,\M X)$ and $N\in P_{GX}(B)$. Inserting the
+induction hypotheses into $(\llbracket N\rrbracket\phi_{G,X})
+*_G\llbracket M\rrbracket$ gives the transported composite
+\[
+ (G,a)\xrightarrow{d}G\act(G,a)
+ \xrightarrow{G\act\widehat M}G\act J(\M X)
+ \xrightarrow{G\act i_X^{-1}}F(GX)
+ \xrightarrow{\widehat N}JB.
+\]
+The equality $G\act FX=F(GX)$ uses the strict comparison in this
+particular model. Arrows act right to left on tests. With $z$ fresh,
+the calculation is
+\begin{align*}
+ K&\longmapsto K[N_1/w] &&\text{over } HG_1 X\\
+  &\longmapsto \bd{x=z}{K[N_1/w]} &&\text{over } HG_1\\
+  &\longmapsto \bd{x=M_2}{K[N_1/w]} &&\text{over } HG_1G_2\\
+  &\longmapsto \bd{x=M}{K[N/w]} &&\text{over } HG\\
+  &=K[(\bd{x=M}{N})/w] &&\text{by (\ref{cc}).}
+\end{align*}
+In the third line the input of $M_2$ becomes the input of the
+composite. Its single occurrence is unaffected by the diagonal.
+This proves (\ref{self}) at every component.
+
+For any axiom the two classes in the syntactic quotient coincide,
+so their hatted arrows coincide and (\ref{self}) validates the
+axiom. Thus this particular interpretation is a model of $T$.
+If every model validates $M=N$, so does this one. Conjugating by
+the same $e$'s and evaluating the hatted arrows at the identity test
+gives $[M]=[N]$ by Lemma~\ref{yon}. Value equality is reflected
+by the initial value calculation. The converse is soundness.
+\end{proof}
+
+\subsection{Presheaf formulation and the size of the completion}
+There is a useful independent check on the variance of every map above.
+Put $\W=[\V^{\op},\Set]$, with pointwise products, and denote the Yoneda
+embedding by $y$. A $\W$-category $\D$ has the computation types as
+objects and
+\[
+ \D(A,B)(G)=D_G(A,B).
+\]
+Its composition is pointwise substitution. The unit is the input
+variable in each context. The interchange law makes these morphisms
+of presheaves. Similarly $P(B)(G)=P_G(B)$ is a covariant
+$\W$-functor with structure maps $\D(B,C)\times P(B)\to P(C)$.
+Write $H_A=\D(A,-)$ and $H_\eps=P$.
+
+For any presheaf $Q$ there is a natural isomorphism
+\[
+ (Q^{yX})(G)\iso\W(yG\times yX,Q)\iso Q(GX).
+\]
+The first step is evaluation by Yoneda and exponential transposition,
+the second uses preservation of products by Yoneda. Consequently the
+covariant functor $H_a^{yX}$, with powers computed pointwise,
+has value $D_{GX}(a,R)$ at $(G,R)$. Its structure maps weaken a
+morphism over $G$ along $\pi_G$ before composing. A map
+$H_b^{yY}\to H_a^{yX}$ consists of presheaf maps at each $R$,
+exactly (\ref{n1}), commuting with those structure maps, exactly
+(\ref{n2}). Thus our category maps fully faithfully to
+\[
+ [\D,\W]_0^{\op},\qquad (X,a)\longmapsto H_a^{yX},
+\]
+where the subscript denotes the underlying ordinary category of
+enriched functors. If different pairs give the same functor, taking
+their full image gives an equivalent category. On the opposite,
+power by $yZ$ is covariant in $Z$ because power is contravariant
+in the exponent. The exponential law gives the action and
+(\ref{repr}) gives $H_{\M X}\iso P^{yX}$.
+These calculations exhibit the enriched Yoneda mechanism
+\cite{Kelly,Staton} without assuming all computation tensors exist in
+the syntax. This is a full-image construction. We assert no universal
+property of a free completion under arbitrary colimits.
+
+The objects form a set of pairs. Each hom is a subset of a product
+of sets of functions indexed by the set of contexts and types. Hence
+the model remains small regardless of the size of the ambient functor
+category. The same proof applies to any small indexed data as above
+with the specified natural representations, before choosing a syntax.
+
+\subsection{Reflection versus definability}
+Equation (\ref{repr}) and Lemma~\ref{yon} identify the genuinely typed
+arrows. For example, from $f:(G,A)\to FX$ first form $i_X f$ and
+apply it to the identity test at $\M X$. This yields a representative
+$G\mid A\vdash M:\M X$, and the inverse sends $M$ to
+$i_X^{-1}\widehat M$. Equality can therefore be reflected at every
+type of conclusion permitted by the rules. We have made no such claim
+for arrows into an arbitrary pair $(Y,B)$. It takes a further argument
+to show that no unwanted arrows survive when the construction is
+applied to an entire internal language.
+
+
+\begin{proposition}[When the added contexts are already types]\label{criterion}
+For an indexed system as in Section 6 with the stipulated modal
+representations, the following are equivalent.
+\begin{enumerate}
+\item Every object of the continuation model is isomorphic to $JB$
+for some computation type $B$.
+\item For each value context $X$ and computation type $A$ there is a
+type $B$ and a family of isomorphisms
+\[
+ D_G(B,R)\iso D_{GX}(A,R)
+\]
+natural under all value substitutions in $G$ and all postcompositions
+over $G$.
+\end{enumerate}
+Under these conditions the ordinary category with hom-sets $D_1(A,B)$
+admits, by transport, the action and distinguished object of the
+continuation model.
+\end{proposition}
+\begin{proof}
+An arrow $(X,A)\to JB$ is exactly a family in the indicated direction
+satisfying the two naturality conditions. Its inverse, if present,
+must be the componentwise inverse since composition is componentwise
+in reverse order. Conversely, invertible components give a natural
+inverse by multiplying each naturality square by the corresponding
+inverses. This covers ordinary inputs. Empty inputs are already
+covered by $i_X$. Finally $J$ from $D_1$ is fully faithful by
+Lemma~\ref{yon}, since $\widehat{L\circ M}=\widehat L\circ\widehat M$
+by substitution. Under (1) choose a quasi-inverse $R$ and transport
+the action to $R(X\act JA)$ and the distinguished object to $R(F1)$.
+For instance the associator is obtained by applying $R$ to the old
+associator and inserting the inverse counit at $Y\act JA$ inside
+$X\act-$. Naturality and the triangle identities reduce the pentagon
+and unit equations to those of the original action.
+\end{proof}
+
+This criterion separates a property of the language from a property of
+its semantics. For example, in the full language introduced next the representative for
+$(X,A)$ can be chosen as the sort naming the action of the interpretation of $X$ on that of $A$. In a smaller
+language there need not even be a sort whose semantic carrier has this
+form. Completeness uses only the representation for the empty input.
+
+\section{Reconstructing the original model}
+The full internal language $\lang(\mathcal M)$ of a small model names
+every value and computation object by a sort, every arrow at every
+permitted profile by a primitive, and includes all valid equations.
+Write $E$ for evaluation on value contexts. It is fully faithful by
+naming and quotienting (use projections for a tuple of outputs), and
+essentially surjective by the sort names. We use its canonical product
+comparisons implicitly.
+
+\begin{theorem}\label{recover}
+For a small model $\mathcal M=(\V,\C,F)$, evaluation extends to an
+equivalence of models
+$\syn(\lang(\mathcal M))\eqv\mathcal M$.
+Concretely, both underlying functors are equivalences, the computation
+functor preserves the action over $E$ up to coherent isomorphism, and
+its comparison with $F E$ is equivariant and invertible.
+\end{theorem}
+\begin{proof}
+Use bars for evaluation of types. Define $Q(X,a)=S_{EX}(\bar a)$
+with the empty marker unchanged. For each context object $U=(X,a)$
+there are bijections
+\begin{equation}\label{tests}
+ D_{GX}(a,R)\cong \C(EG\act QU,\bar R).
+\end{equation}
+Indeed naming and quotienting give the hom-set out of
+$S_{E(GX)}(\bar a)$. Precompose by the action associator in the
+appropriate direction or by $\phi_{EG,EX}$ for empty input.
+These identifications preserve substitution by naturality. They take
+postcomposition by $L$ over $G$ to $L*_{EG}(-)$: the diagonal on $GX$
+followed by projection onto $G$ in the first copy sends $(g,x)$ to
+$(g,(g,x))$. For empty input this calculation is transported by the
+strength coherence, as in the soundness lemma.
+
+Every $q:QU\to QV$ therefore acts on tests for $V$ by
+$k\mapsto k(EG\act q)$. This respects both naturalities, the second
+by naturality of the diagonal coaction in $q$. Conversely, for a family
+$f:U\to V$ choose the sort $R_0$ naming $QV$ and apply $f_{1,R_0}$
+to the identity test, using unit constraints. Call the result $q$.
+Weakening gives the test at $G$ that discards $EG$ and applies $q$.
+Postcompose it over $G$ by an arbitrary $k:EG\act QV\to\bar R$,
+available as a term by naming. The counit law now gives
+\[
+ f_{G,R}(k)=k(EG\act q).
+\]
+This also proves independence of the chosen name. Hence $Qf=q$ is
+unique, preserves identities and composites by the displayed formula,
+and makes $Q$ fully faithful. Every computation object has a name $b$
+and is isomorphic to $Q(1,b)$.
+
+For clarity, the action comparison
+$c_{Z,U}:EZ\act QU\to Q(Z\act U)$ is reassociation for ordinary
+inputs and $\phi_{EZ,EX}$ for empty input, followed by the product
+comparison as needed. Under (\ref{tests}), shifting $G$ to $GZ$ gives
+\[
+ Q(Z\act f)c_{Z,U}=c_{Z,V}(EZ\act Qf).
+\]
+Substitution in $Z$ gives naturality in the other variable. The two
+composites for $Z,W,U$ are the two reassociations of
+$EZ\act(EW\act QU)$ for ordinary inputs. For empty input they agree
+by the associativity axiom for $\phi$. The unit diagrams are the
+corresponding unit axioms. On $(X,\eps)$ the test formula gives
+$QF_{\rm syn}u=F(Eu)$, and $c_{Z,(X,\eps)}$ is exactly the strength
+comparison. Thus the identification $QF_{\rm syn}\cong FE$ is
+equivariant. Quasi-inverses inherit these comparisons by transporting
+along the units and counits: applying the fully faithful evaluation
+functors reduces their coherence diagrams to the ones just checked.
+\end{proof}
+
+This is the model recovery assertion of Remark 16 of \cite{NA}.
+It does not assert a biequivalence for arbitrary translations of
+presentations. In particular the proof uses the availability of a
+name for $QV$ in the identity test. An arbitrary presentation need
+not supply one.
+
+
+\section{Gluing and change of base for actions}\label{sec:glue}
+\subsection{What a glued object remembers}
+Let $H:\C\to\D$ be any functor. In the comma category
+$(\D\downarrow H)$ an object $(A,P,r)$ has a semantic carrier $A$,
+a second object $P$ and a comparison $r:P\to HA$. A map $(f,p)$
+satisfies $r'p=Hf\,r$. The full subcategory with $r$ monic is
+subgluing. When $\D=\Set$, subgluing remembers a property of each
+element, whereas full gluing can also record several witnesses for
+one element. This distinction is central to Section~\ref{sec:witness}.
+
+For orientation, if $H$ preserves finite products, the product uses
+$A\times B$, $P\times Q$ and
+\[
+ P\times Q\xrightarrow{r\times s}HA\times HB
+ \xrightarrow{\iso}H(A\times B).
+\]
+The projections satisfy the square by the product comparison, and
+the unique paired arrows satisfy it since the projections are jointly
+monic. The terminal object uses $1\iso H1$.
+For actions, we will only need a comparison in one direction.
+
+\begin{proposition}[Gluing along a lax equivariant functor]\label{comma}
+If $H$ has comparison $\chi$, the comma category has an action
+with both projections strict equivariant.
+\end{proposition}
+\begin{proof}
+The comparison of $m\act(A,P,r)$ is
+\[
+ m\act P\xrightarrow{m\act r}m\act HA
+ \xrightarrow{\chi_{m,A}}H(m\act A).
+\]
+Use $(u\act f,u\act p)$ on arrows. Naturality of $\chi$ and the
+original square give the required new square. The action unit and
+associator in each component form comma maps exactly by the two
+coherence equations for $\chi$. Their componentwise inverses are
+comma maps because the squares have invertible sides. The two
+projections are jointly faithful, so all coherence equations follow.
+\end{proof}
+
+\subsection{Why an opfibration occurs}
+Write $p:\E\to\B$ for a functor. A lift $j:e\to e'$ over
+$u:b\to b'$ is opcartesian if every arrow from $e$ over $vu$
+factors uniquely through $j$ over $v$. An opfibration supplies such
+a lift at each source. A cartesian arrow is the dual notion, with
+chosen codomain. A vertical map lies over an identity. We use chosen
+lifts, with no splitness assumption.
+
+For $H:\C\to\B$, the strict pullback $H^*\E$ has objects $(A,e)$
+with $HA=pe$ and arrows $(f,k)$ with $Hf=pk$. The projection onto
+$\C$ is denoted by $q$. The comma category above arises by taking
+$p=\mathrm{cod}:\B^\to\to\B$. Its opcartesian arrows postcompose a
+map and have identity top side for the usual choice of lift.
+Restricting the arrow category to monomorphisms gives the analogous
+description of subgluing.
+
+\begin{theorem}[Change of base]\label{basechange}
+Suppose $p$ strictly preserves the action and $H$ is lax equivariant.
+If $p$ is an opfibration and $m\act-$ preserves opcartesian arrows
+for every $m$, then $H^*\E$ carries an action for which $q$ is
+strict equivariant. If $H$ is strong, a fibration suffices without
+any preservation condition. Whenever both constructions apply,
+the identity on the pullback carries a canonical strong comparison
+between them.
+\end{theorem}
+\begin{proof}
+For $U=(A,e)$ choose an opcartesian lift
+\[
+ j_{m,U}:m\act e\longrightarrow e_{m,U}
+ \quad\text{over}\quad \chi_{m,A}:m\act HA\to H(m\act A).
+\]
+Set $m\star U=(m\act A,e_{m,U})$. For $u:m\to n$ and
+$(f,k):U\to V$, the second component $l$ of the action on arrows is
+the unique solution
+\[
+ l\,j_{m,U}=j_{n,V}(u\act k),\qquad pl=H(u\act f).
+\]
+The base equality needed for factorization is naturality of $\chi$.
+For identities the identity is a solution. For composites the
+composite of the two solutions is a solution by cancellation of the
+intermediate defining equations. Uniqueness proves bifunctoriality.
+
+The unit is the unique factor over $H\lambda_A$ of
+$\lambda_e$ through $j_{I,U}$. It is invertible since $\chi_{I,A}$
+is invertible by the unit axiom and an opcartesian lift of an
+isomorphism is an isomorphism. For associativity compare
+\[
+ j_{m\otimes n,U}
+ \quad\text{and}\quad
+ j_{m,n\star U}(m\act j_{n,U})a_{m,n,e}.
+\]
+Both are opcartesian, the latter by preservation and composition.
+The two base arrows differ by postcomposition by $H a_{m,n,A}$.
+Factor the second through the first. Factoring in reverse over the
+inverse gives the inverse comparison by uniqueness. This is the
+second component of the action associator.
+
+For naturality, precompose each proposed square with the lift at
+its source. The defining equation for $l$ moves all lifted arrows
+to the far side, leaving naturality of the old constraint. For the
+pentagon both paths, precomposed with the lift from the fully
+left-associated tensor, give the old reassociation followed by
+\[
+ (m\act(n\act j_{k,U})),\quad
+ (m\act j_{n,k\star U}),\quad
+ j_{m,n\star(k\star U)}
+\]
+in that order. The old pentagon makes the reassociations equal.
+The two paths have the same base, hence opcartesian uniqueness makes
+them equal. Removing the unit in either position reduces in exactly
+this manner to the corresponding old triangle, using the defining
+factorization of $\lambda_e$.
+
+For a fibration and strong $H$, lift $\chi_{m,A}^{-1}$ with
+codomain $m\act e$ and invert the resulting cartesian isomorphism.
+This supplies an isomorphism $j_{m,U}$ in the required direction.
+Every functor preserves isomorphisms, so the proof goes through.
+Two choices $j,j'$ differ by the unique vertical isomorphism
+$j'j^{-1}$. The arrow equation and the two constraint factorizations
+give naturality and coherence of this comparison. With a merely lax
+$H$, a cartesian lift of $\chi$ would require the yet unknown object
+over $H(m\act A)$ as its codomain. This explains the variance.
+\end{proof}
+
+\subsection{Subobjects and image hypotheses}
+\begin{corollary}\label{subglue}
+Suppose each $m\act-$ on $\D$ preserves monomorphisms. Subgluing
+inherits an action with strict projection to $\C$ if either
+(i) each $\chi_{m,A}$ is monic, or (ii) $\D$ has a proper
+orthogonal image factorization with right class all monos, and
+each $m\act-$ preserves the left class.
+\end{corollary}
+\begin{proof}
+In (i) the composite in Proposition~\ref{comma} is monic. In (ii)
+factor $\chi_{m,A}(m\act r)$ into a left-class map followed by a
+mono and use the latter as predicate. For any $u$ and mono $r$,
+the square from $r$ to the image of $ur$ over $u$ is opcartesian:
+the required factor over $v$ is the diagonal filler against the
+target mono, unique by orthogonality. Conversely an opcartesian
+lift is isomorphic to this one over the target by uniqueness.
+Preservation of both classes thus gives preservation of opcartesian
+lifts. Apply Theorem~\ref{basechange}.
+\end{proof}
+In sets these are the familiar surjection and injection, preserved
+by product with a fixed set, even the empty set. Merely writing down
+some epi--mono decomposition does not justify the diagonal filler
+or preservation used in this proof.
+
+\subsection{From a comparison of models to a new model}
+Fix a cartesian $\V$. Consider $F:\V\to\C$ and $F':\V\to\D$
+strong equivariant, $H:\C\to\D$ lax equivariant and an equivariant
+transformation $\theta:F'\to HF$. This is a directed comparison of
+models, with the variance of Definition 15 of \cite{NA}. An arrow
+between comparisons $(H,\theta)$ and $(K,\zeta)$ is an equivariant
+$\alpha:H\to K$ with $(\alpha F)\theta=\zeta$. The composite with
+$(L,\xi)$ has comparison $(L\theta)\xi$. The transformation laws
+make this associative and give identity comparisons.
+
+\begin{proposition}\label{modelglue}
+There is a strong equivariant functor
+$X\mapsto(FX,F'X,\theta_X)$ into $(\D\downarrow H)$.
+It factors as a strong equivariant functor through subgluing if
+$\theta$ is pointwise monic under either hypothesis of
+Corollary~\ref{subglue}.
+\end{proposition}
+\begin{proof}
+Naturality gives the action on value maps. For strength the comma square is
+\[
+ H(\phi_{X,Y})\chi_{X,FY}(X\act\theta_Y)
+   =\theta_{XY}\phi'_{X,Y}.
+\]
+Both sides of the square acting on carriers are invertible, so
+the comparison is invertible. Coherence follows by joint faithfulness.
+For the image construction, the displayed equation expresses
+$\chi_{X,FY}(X\act\theta_Y)$ as a mono composed with isomorphisms.
+Its image is therefore itself up to the unique vertical isomorphism.
+Transport the strength along that isomorphism. The uniqueness in
+Theorem~\ref{basechange} preserves both coherence diagrams.
+\end{proof}
+This formulation separates two questions: whether one can transport
+predicates at all, and whether the particular modal predicates are
+closed under the structural isomorphisms. Only the latter needs the
+comparison $\theta$.
+
+\section{Gluing with witnesses}\label{sec:witness}
+Fix a value object $W$ in a small model and write
+$H(A)=\C(FW,A)$ and $U(X)=\V(W,X)$. A parameter $u:W\to X$ and
+a computation $m:FW\to A$ pair to give
+\[
+ t(u,m)=(u\act m)d_W^\eps:FW\to X\act A .
+\]
+The counit and repeated diagonal laws give the unit law and
+$t(u,t(v,m))=t(\langle u,v\rangle,m)$ up to reassociation.
+Moreover $\phi\,t(u,Fv)=F\langle u,v\rangle$ by naturality.
+Thus $H$ is lax equivariant for the action $U(X)\times-$ on sets.
+
+\begin{lemma}\label{glue}
+The comma category $(\Set\downarrow H)$ carries a model over $\V$
+whose projection preserves the model structure. Its modal object is
+$(FX,U(X),v\mapsto Fv)$.
+\end{lemma}
+\begin{proof}
+An object is $(A,S,r:S\to H(A))$. A map $(f,p)$ to $(B,T,s)$
+satisfies $s p=H(f)r$. Act by
+\[
+ X\act(A,S,r)=(X\act A,U(X)\times S,(u,a)\mapsto t(u,r(a))).
+\]
+On morphisms use the action and cartesian product componentwise.
+Naturality of $t$ gives the square. The preceding unit and pairing
+identities lift the action constraints. Lift $F$ on $v$ by $(Fv,Uv)$.
+Its strength pairs $\phi$ with the product bijection for $U$.
+The last identity above gives the square and both components are
+invertible. The projection to $\C\times\Set$ is faithful, so coherence
+follows componentwise.
+\end{proof}
+
+The witness map need not be injective. Replacing it by its image may
+lose the product bijection needed for strong equivariance.
+
+\begin{theorem}[Open extraction]\label{extract}
+Let a model satisfy $T$. At each base computation sort choose witnesses
+as in Lemma~\ref{glue}. Suppose every computation primitive lifts to a
+map between the indicated objects. For $G\mid a\vdash M:B$, a substitution
+$u:W\to G$ and an input witness $s$ (omitted for empty input), there
+exists an output witness $b$ satisfying
+\[
+ r_B(b)=
+ \begin{cases}
+ \llbracket M\rrbracket Fu & a=\eps,\\
+ \llbracket M\rrbracket t(u,r_a(s)) & a\ne\eps.
+ \end{cases}
+\]
+In the syntactic model, if $a=\eps$ and $B=\M X$, this yields a
+value $v:W\to X$ with $T\vdash M[u]=\va v$.
+\end{theorem}
+\begin{proof}
+Interpret raw terms with the chosen lifts. The projection gives the
+original interpretation by induction since all constructors use lifted
+structure. The set component sends $u$ or $(u,s)$ to $b$ and the
+comma square gives the formula. Lifted primitives need not validate
+the axioms on witnesses: only existence for each raw derivation is
+claimed. At a modal output the equation reads
+$\llbracket M\rrbracket Fu=Fv$. Apply substitution and reflection
+from Theorem~\ref{complete}.
+\end{proof}
+
+
+\subsection{The logical predicate in syntactic terms}
+For the term model Lemma~\ref{yon} identifies $H(A)$, after transport
+by $e_A$, with $P_W(A)$. Thus a base predicate may be any family of
+sets of evidence over classes of $W$-open computations. Taking a
+subset gives at most one witness per term. At $\M X$, evidence over
+$M$ consists of
+\[
+ \{v\in\V(W,X)\mid T\vdash M=\va v\}.
+\]
+This description follows from $i_X Fv=\widehat{\va v}$. The old
+objection that the predicate is not about terms of type $\M X$
+is removed by the representation isomorphism. A value tuple is
+interpreted by substitution into $W$. A context with one computation
+input has evidence a pair $(u,s)$, and the term over which the pair
+lies is represented by $t(u,r(s))$. Projection to the input is
+substitution of the variable. These descriptions also specify the
+meaning of an empty value context since $\V(W,1)$ is a singleton.
+
+Concretely the primitive conditions are functions
+\[
+ \bar h:U(X)\to S_B,\qquad
+ \bar g:U(X)\times S_A\to S_B
+\]
+satisfying $r_B\bar h(u)=hFu$ and
+$r_B\bar g(u,s)=g\,t(u,r_A(s))$. This allows a direct verification
+of the fundamental lemma. A return supplies $v u$ as witness.
+For a let, the scrutinee supplies $v:W\to X$ and the body receives
+$\pair{u,v}$. To check the underlying term put $m_0=Fu$ or
+$t(u,r_a(s))$ according to the input. Then
+\[
+ d_G^a m_0=(u\act m_0)d_W^\eps,\qquad
+ \phi_{G,X}(G\act M)d_G^a m_0
+ =\phi_{G,X}t(u,Mm_0)=F\pair{u,v}.
+\]
+The first identity uses the diagonal, the second uses $Mm_0=Fv$.
+Postcomposing with the body gives precisely its witnessing equation.
+This calculation explains why the chosen $W$ stays fixed when the
+term context grows.
+
+\paragraph{When can one forget witnesses?}
+The comparison $U(X)\to H(FX)$ is injective for every $W,X$ exactly
+when $F$ is faithful. Without this, a failure can occur even at
+the level of strengths. Take $\V$ to be finite sets and $\C$ terminal.
+Take $W=1$. Each nonempty $X$ has singleton image of the witness map.
+The set component of the putative strength after taking images at
+$X=2$, $Y=1$ is then $2\times 1\to 1$. It is not invertible.
+The witnessed model has instead the product comparison
+$2\times1\iso 2$. Thus the distinction between gluing and subgluing
+changes which modalities are interpreted.
+
+\begin{corollary}[Relative purity]\label{pure}
+If all computation primitives have base output, every
+$G\mid\eps\vdash M:\M X$ equals $\va v$ for a value $v:G\to X$.
+Every $G\mid z:\M Y\vdash K:\M X$ equals
+$\bd{y=z}{\va v}$ for some $v:GY\to X$.
+If in addition there are no computation axioms beyond the calculus,
+these values are unique modulo value equality, and $F_{\rm syn}$
+is fully faithful.
+\end{corollary}
+\begin{proof}
+Use $W=G$, $u=\id$ and the identity witness map on $H(b)$ at every
+base sort. Every primitive lifts by composing its source witness map
+with $H$ of the primitive. Apply Theorem~\ref{extract}, then
+(\ref{repr}) to $K[\va y/z]$ for the second assertion.
+For uniqueness take the value category of the value theory alone,
+its presheaf category with action $X\act A=yX\times A$, and the
+Yoneda functor $y$ with its product isomorphism. Interpret all base
+computation sorts by the terminal presheaf. All computation primitives
+then have unique interpretations, and the hypotheses ensure this is
+a model. Equality of returns implies $yv=yv'$ and hence $v=v'$.
+Finally Lemma~\ref{yon} and $i_X$ identify arrows $FG\to FX$ with
+$P_G(\M X)$, taking $Fv$ to $\va v$. The first assertion and uniqueness
+give the claimed bijection.
+\end{proof}
+
+For example one may add a constant $\mathsf{start}:b$, a transition
+$(X\mid b)\to b$ and an observer $(1\mid\M X)\to b$. None creates
+new arrows between modal objects. In contrast a single unconstrained
+constant $c:\M 1$ defeats extraction: take the terminal value category,
+the trivial action on sets, $F1$ a two-element set and $c$ a constant
+endomorphism. The only return denotes the identity. Uniqueness also
+needs care: adding $\va x=\va y$ at a value sort is consistent with
+distinct values by taking the computation category terminal.
+
+
+\section{Double orthogonality and Kleisli change of base}\label{sec:tt}
+\subsection{Two operations on predicates}
+A relation on the result of a computation can be specified by the
+continuations it passes. A different operation transports a predicate
+back along a Kleisli arrow. We first give the general constructions,
+then prove an exact comparison in the subobject fibration of sets.
+This makes explicit which use of the word \emph{fibred} is needed.
+
+For a fibration $p:\E\to\B$, a lifting of a monad $T$ is a monad
+$\bar T$ with $p\bar T=Tp$ whose unit and multiplication lie over
+$\eta$ and $\mu$. A fibred lifting here means that $\bar T$ preserves
+cartesian arrows and that every $\bar\eta_P,\bar\mu_P$ is cartesian
+over its component in the base. A cartesian arrow over $f:X\to Y$
+with target $Q$ presents a reindexing $f^*Q$. For
+$\sub(\Set)\to\Set$, objects are $P\subseteq X$, morphisms over $f$
+exist exactly when $P\subseteq f^{-1}Q$, and cartesianness means equality.
+
+\begin{lemma}[Restriction of a fibred lifting]\label{restrict}
+Given a fibred lifting $\bar T$ and a monad morphism $\alpha:S\to T$
+on $\B$, choose cartesian arrows
+$c_P:\bar S P\to\bar T P$ over $\alpha_{pP}$. They extend to a
+fibred lifting of $S$ and a cartesian map of lifted monads. Here maps
+of liftings are monad morphisms over the given monad morphisms.
+\end{lemma}
+\begin{proof}
+Define $\bar S f$ by $c_Q\bar S f=\bar T f\,c_P$ over $S(pf)$.
+Naturality of $\alpha$ supplies the base equation. Uniqueness gives
+the functor laws. If $f$ is cartesian the right hand side is
+cartesian, hence so is $\bar S f$ by cancellation. Define the unit
+and multiplication by
+\[
+ c_P\bar\eta^S_P=\bar\eta^T_P,\qquad
+ c_P\bar\mu^S_P=\bar\mu^T_P\,\bar T(c_P)c_{\bar S P}.
+\]
+The equations for $\alpha$ permit these factorizations over the
+prescribed arrows. Both right sides are cartesian, giving the
+required cartesianness. Naturality follows by composing with the
+appropriate $c$ and using uniqueness over a fixed base map.
+For the unit laws both composites become $c_P$ after postcomposition.
+For associativity the two maps become the two triple multiplications
+of $\bar T$ after the common comparison
+$\bar T^2 c_P\,\bar T c_{\bar S P}\,c_{\bar S^2 P}$.
+They coincide over the same base, so cancellation proves the laws.
+Finally a map into $\bar T$ over $\alpha\beta$ factors componentwise
+through $c$ over $\beta$. The factor respects the unit and
+multiplication by the same two cancellation calculations. This is
+the cartesian universal property.
+\end{proof}
+
+The continuation lifting used for testing need not be fibred.
+Consequently Lemma~\ref{restrict} alone does not construct the
+general lifting. Katsumata \cite[Theorem 4.7]{Kats} proves a lifting
+result for strong monads under the logical fibration hypotheses
+there. We give the concrete argument to avoid importing those
+hypotheses into the action construction.
+
+\subsection{The test and its lifting}
+Let $T$ now be a monad on sets. Fix an answer set $R$ and an
+observation $S\subseteq TR$. Put $P\subseteq X$ and define
+\begin{align*}
+ P^\top&=\{c:X\to TR\mid c(P)\subseteq S\},\\
+ \Tlift P&=\{m\in TX\mid \forall c\in P^\top,\ c^\#(m)\in S\}.
+\end{align*}
+The notation suppresses the fixed parameter $(R,S)$. This is a
+pullback of the continuation predicate
+$\{k:(X\to TR)\to TR\mid k(P^\top)\subseteq S\}$ along
+$\sigma_X(m)(c)=c^\#(m)$. The map $\sigma:T\to K_{TR}$ is a
+monad morphism into the continuation monad: the unit is evaluation
+and the bind law is
+$c^\#(f^\#m)=(c^\# f)^\#m$. Expanding the continuation bind gives
+that same equation. The following proof also establishes exactly the
+inequalities needed later.
+
+\begin{proposition}\label{lifting}
+Double orthogonality defines a strong lifting to predicates with the
+cartesian product of predicates.
+\end{proposition}
+\begin{proof}
+If $f(P)\subseteq Q$, then $c\in Q^\top$ implies $cf\in P^\top$.
+Since $c^\# Tf=(cf)^\#$, the functor lifts. For $x\in P$, evaluation
+$c^\#(\eta x)=c(x)$ proves the unit inclusion. For
+$m\in\Tlift(\Tlift P)$ and $c\in P^\top$, the function
+$c^\#:TX\to TR$ sends $\Tlift P$ to $S$ by definition. Therefore
+$c^\#(\mu m)=(c^\#)^\#m\in S$. For strength, fix $a\in A\subseteq Z$.
+The function $x\mapsto(a,x)$ sends $P$ to $A\times P$.
+Functoriality gives the result since strength on sets at $a$ is
+$T(x\mapsto(a,x))$. All equations follow by faithfulness of the
+predicate projection.
+\end{proof}
+
+\subsection{The Kleisli square and recovery of a lifting}
+For a general lifting define $p_T:\KL(\bar T)\to\KL(T)$ by applying
+$p$ to representatives. Write $J,\bar J$ for the pure inclusions.
+The square $p_T\bar J=Jp$ commutes. In the next theorem, a map in
+a Kleisli category is always written by its representative in the
+original category.
+
+\begin{theorem}\label{kleisli}
+For a fibred lifting, $p_T$ is a fibration and the commuting square
+is a pullback in $\mathbf{Cat}$:
+\[
+\begin{array}{ccc}
+ \E &\xrightarrow{\bar J}& \KL(\bar T)\\
+ {\scriptstyle p}\downarrow &&\downarrow{\scriptstyle p_T}\\
+ \B &\xrightarrow{J}& \KL(T).
+\end{array}
+\]
+ If the categories are cartesian,
+$p$ strictly preserves chosen products, and strengths agree over $p$,
+then $p_T$ strictly preserves the $\E$-actions, the lower one obtained
+along $p$. Pulling the fibration back along $J$ identifies the
+reindexed predicates with the original ones.
+\end{theorem}
+\begin{proof}
+Given $f:X\to TY$ and $Q$ over $Y$, lift $f$ cartesianly into
+$\bar T Q$, say $l:P\to\bar TQ$. Its Kleisli extension
+$l^\#=\bar\mu_Q\bar T l$ is cartesian over $f^\#$ by the hypotheses.
+If $k:R\to\bar TQ$ lies over $f^\#g$ with $g:Z\to TX$, there is a
+unique $h:R\to\bar TP$ over $g$ with $l^\# h=k$. This is exactly
+the Kleisli cartesian property for $l$. For the pullback, objects of
+$J^*\KL(\bar T)$ are already objects of $\E$. An arrow is a pair
+$(u,k)$ with $pk=\eta\,u$. The cartesian unit factors $k$ uniquely
+as $\bar\eta\,v$ over $u$. Thus the comparison from $\E$ is an
+isomorphism on objects and arrows, compatible with composition by
+functoriality of $\bar J$.
+
+For the action, the representative of $u\act k$ is
+$\overline{\st}(u\times k)$. Applying $p$ gives
+$\st(pu\times pk)$, and the action constraints are pure, proving
+strict preservation. The pullback action of Theorem~\ref{basechange}
+uses the strict comparison for $J$, so the displayed identification
+preserves the actions with identity lifts, and up to canonical
+isomorphism with other choices.
+\end{proof}
+
+If a strong monoidal section $s:\B\to\E$ of $p$ is supplied, restricting
+the actions along $s$ gives the corresponding $\B$-actions. For
+predicates on sets use $sX=(X\subseteq X)$. Here $s$ is right
+adjoint to the projection since every map into a full predicate
+preserves predicates. No section is needed for the pullback itself.
+
+\paragraph{What is recovered?}
+The pullback alone identifies the category of predicates. The
+lifting on objects is recovered using the fibration as well. Write
+$\varepsilon_Y:TY\to Y$ in $\KL(T)$ for the arrow represented by
+$\id_{TY}$. The constructed cartesian lift has domain $\bar TQ$,
+so $\varepsilon_Y^*Q\iso\bar TQ$. More generally the lift of $f$
+has domain $f^*(\bar TQ)$ in the original fibration. In a posetal
+fibre these are equalities for the standard choices. This is the
+precise comparison between change of base and testing. It does not
+identify the arbitrary witness gluing of Section~\ref{sec:witness}
+with a double-orthogonality construction.
+
+\subsection{An exactness criterion over sets}
+Write $L_X(P)\subseteq TX$ for any predicate lifting of a monad
+with lifted unit and multiplication. Define for $f:X\to TY$
+\[
+ W_f(Q)=f^{-1}(L_Y Q).
+\]
+Thus $P\subseteq W_f(Q)$ says exactly that $f$ lifts to a Kleisli
+arrow from $P$ to $Q$. The monad laws on predicates imply
+$P\subseteq W_\eta(P)$ and $W_f(W_gQ)\subseteq W_{g^\#f}Q$.
+The reverse inclusions have content.
+
+\begin{theorem}\label{exact}
+The lifting is fibred in the sense above if and only if $W$ is a
+strict contravariant action of the Kleisli category on the predicate
+posets, that is, $W_\eta=\id$ and $W_{g^\#f}=W_fW_g$ for every
+composable pair.
+\end{theorem}
+\begin{proof}
+The three cartesian conditions, written as inverse images, are
+\begin{align*}
+ L_X(u^{-1}Q)&=(Tu)^{-1}L_YQ,\\
+ P&=\eta_X^{-1}L_XP,\\
+ L_{TX}(L_XP)&=\mu_X^{-1}L_XP .
+\end{align*}
+The second is the identity law. Using the third and first gives
+\[
+ (g^\# f)^{-1}L_ZQ
+ =f^{-1}(Tg)^{-1}L_{TZ}(L_ZQ)
+ =f^{-1}L_Y(g^{-1}L_ZQ).
+\]
+Conversely, $W_{Ju}=u^{-1}$ by the identity law. For
+$\varepsilon_Y$ above, $W_{\varepsilon_Y}=L_Y$. In the Kleisli
+category $\varepsilon_Y\circ J(Tu)=Ju\circ\varepsilon_X$
+as both representatives are $Tu$. Applying $W$ gives the first
+condition. The composite $\varepsilon_X\circ\varepsilon_{TX}$
+has representative $\mu_X$ and gives the third.
+\end{proof}
+In particular an example that fails a cartesian condition disproves
+exact reindexing by this $W$. It need not rule out every possible
+fibration on related data.
+
+
+\subsection{Four calculations}\label{cases}
+\paragraph{Exceptions and partiality.}
+Take $TX=X+E$, $R=1$, and $S=\{\mathsf{inl}(*)\}$.
+The Kleisli extension propagates every exception, which is rejected.
+At $\mathsf{inl}(x)$ it returns $c(x)$. If $x\in P$ all tests
+accept. If $x\notin P$ and $E$ has an element $e$, send $x$ to
+$\mathsf{inr}(e)$ and every other input to success. Consequently,
+for nonempty $E$,
+\[
+ L_XP=\{\mathsf{inl}(x)\mid x\in P\}.
+\]
+For empty $E$ the test accepts everything and this formula fails
+in general. With nonempty $E$, inverse image along $u+E$ plainly
+commutes with the formula. The unit tests $x\in P$, and a nested
+exception computation is accepted after flattening precisely when
+it is $\mathsf{inl}(\mathsf{inl}(x))$ with $x\in P$. All three
+equalities of Theorem~\ref{exact} follow.
+
+For $E=\{\bot\}$, a lifted map from $P$ to $Q$ requires termination
+with result in $Q$ on every input in $P$. This is total correctness
+for a deterministic partial function. For partial correctness one
+instead allows divergence. One test realizing this is $R=2$ and
+$S=\{\bot,\mathsf{inl}(1)\}$. An unprotected $x$ can be sent to
+$\mathsf{inl}(0)$, so the resulting predicate is
+$\{\bot\}\cup\mathsf{inl}(P)$. Unit and reindexing are immediate,
+and flattening accepts either layer of divergence or a doubly
+successful result in $P$, again exactly the iterated predicate.
+
+\paragraph{Finite nondeterminism.}
+For $T=\mathcal P_{\rm fin}$ the extension is union. With
+$R=1$ and $S=\{\{*\}\}$ one obtains
+\[
+ L_X P=\{m\mid m\cap P\ne\varnothing\}.
+\]
+An element of $m\cap P$ forces the union to contain $*$. If there
+is none, set $c(x)=\{*\}$ on $P$ and $\varnothing$ elsewhere.
+The union is empty. For reindexing, $u[m]$ meets $Q$ exactly when
+$m$ meets $u^{-1}Q$. A singleton meets $P$ precisely when its
+element does. Finally
+\[
+ (\bigcup \mathcal A)\cap P\ne\varnothing
+ \iff \exists m\in\mathcal A.\ m\cap P\ne\varnothing
+ \iff \mathcal A\in L_{TX}(L_XP).
+\]
+This is the may interpretation. With $R=1$ and $S=\{\varnothing\}$
+the union must stay empty for all tests empty on $P$. This gives
+$m\subseteq P$, including the empty computation. Its three laws are
+the direct-image subset law, the singleton law and the universal
+property of union. With $R=\varnothing$ and $S=\{\varnothing\}$
+as printed in \cite{NA}, $TR$ is a singleton and the test accepts
+every computation, even the empty one. The choice of answer object
+is therefore essential.
+
+\paragraph{State.}
+Let $TX=(A\times X)^A$ with state first, and choose a nonempty proper
+subset $B\subset A$. Take $R=1$ and let $S$ consist of computations
+preserving $B$. Then
+\[
+ L_X P=\{m\mid \forall a\in B,\ m(a)\in B\times P\}.
+\]
+Indeed, if $m(a)=(a',x)$ has both properties, the chosen continuation
+$c(x)$ preserves $B$ at $a'$. If $a'\notin B$, the identity-on-state
+test at every $x$ leaves it outside. If $x\notin P$, select at $x$
+a constant state outside $B$ and use the identity elsewhere.
+These exhaust the failures. Inverse image and unit are exact by the
+pointwise formula and nonemptiness of $B$.
+
+Let $A=\{0,1\}$, $B=\{0\}$ and $P=X=1$. Take $k(a)=(0,*)$ and
+$M(a)=(1,k)$. Then $\mu M$ returns state $0$ from every starting
+state, so $\mu M\in L_XP$. But $M$ violates $B$ at the intermediate
+state, hence $M\notin L_{TX}(L_XP)$. A final observation can miss
+an intermediate violation. This is failure of cartesian
+multiplication for this particular choice of tests.
+
+\paragraph{Continuations.}
+Let $TX=(X\to 2)\to 2$, $R=\varnothing$ and identify $TR$ with $2$.
+Choose $S=\{1\}$. Kleisli extension at the unique answer continuation
+is application to a predicate. Thus
+\[
+ L_XP=\{m\mid \forall C\subseteq X,\ P\subseteq C\Rightarrow m(C)=1\}.
+\]
+A two-point example suffices. Let $u:\{0,1\}\to 1$ be constant,
+$Q=\varnothing$ and $m(C)=1$ exactly for $C=\varnothing$ or
+$C=\{0,1\}$. The inverse images under $u$ are precisely those two
+sets. Hence $Tu(m)\in L_1 Q$, but the singleton $\{0\}$ witnesses
+$m\notin L_2(u^{-1}Q)$. Here even preservation of cartesian
+arrows fails. There is no assumption of monotonicity on the
+continuation functional $m$.
+
+\begin{center}
+\begin{tabular}{lll}
+\hline
+Computation & Observation & Conclusion for $W$\\
+\hline
+Exceptions ($E\ne\varnothing$) & success & exact\\
+Partiality & divergence allowed & exact\\
+Finite choice & some / all & exact in both cases\\
+State & preserve $B$ & multiplication fails\\
+Continuations & accept truth & reindexing fails\\
+\hline
+\end{tabular}
+\end{center}
+The entries concern the specified observations. A lifting is additional
+structure on the monad. The two choices for partiality already
+demonstrate why one cannot classify the monad from its name alone.
+
+
+\section{Relations to existing semantics}
+\subsection{The missing right adjunctive}
+Levy separates stacks, values and computations in a judgement model
+\cite[Sections 4--5]{Levy}. For direct comparison write
+\[
+ \begin{array}{c|c|c}
+ \text{Levy} & \text{SEC syntax} & \text{action semantics}\\ \hline
+ \text{value} & G\vdash_v v:X & \V(G,X)\\
+ \text{oblique} & P_G(B) & \C(FG,B)\\
+ \text{stack} & D_G(A,B) & \C(G\act A,B)\\
+ \text{left adjunctive} & \M X & FX
+ \end{array}
+\]
+Composition of stacks is the co-Kleisli operation of Section 4.
+The right adjunctive condition of \cite[Definition 5.2, (9)]{Levy}
+can now be tested in our models.
+
+\begin{proposition}
+A model has right adjunctives for all computation objects precisely
+when each presheaf $G\mapsto\C(FG,B)$ is representable in $\V$.
+In that case $F$ has a right adjoint. This property can fail even
+when all computation objects are modal.
+\end{proposition}
+\begin{proof}
+Choose representatives $UB$ and let $\varepsilon_B:FUB\to B$
+correspond to the identity. For $k:B\to C$ the unique transpose
+of $k\varepsilon_B$ defines $Uk$. Uniqueness proves the functor laws
+and naturality, hence the adjunction. The converse is its hom-bijection.
+For failure take $\V$ terminal and $\C$ the one-object category
+of a nontrivial monoid, with the unit action. Select its object by
+$F$. An endomorphism set with more than one element cannot be
+represented over the terminal category.
+\end{proof}
+The example distinguishes the absence of right adjunctives from
+the absence of names for computations. Adding higher-order value
+syntax alone does not repair it: the terminal value category is
+already cartesian closed.
+
+\subsection{Enrichment, state and Freyd categories}
+The enriched effect calculus of Egger, M{\o}gelberg and Simpson
+\cite{EEC} and the enriched call-by-value calculus of M{\o}gelberg
+and Staton \cite{MS} make a single computation variable central to
+their account of linear use. Their enriched call-by-value models
+\cite[Definition 2.1]{MS} have copowers and hom-objects in $\V$.
+Given their distinguished state object $S$, one obtains our
+$FX=X\act S$. Conversely Proposition~\ref{orbit} recovers the
+distinguished object. To recover their hom-objects one would
+additionally need representations of
+$G\mapsto\C(G\act A,B)$ for every $A,B$. Our completion uses the
+presheaves themselves. The counterexample above with $A=F1$
+shows why enrichment over the original base cannot be assumed.
+Their bi-initiality and linear-use state-passing results
+\cite[Theorems 2.4 and 4.3]{MS} concern a different universal
+property from Theorem~\ref{recover}.
+
+The action presentation of Freyd categories and its conversion into
+enriched Lawvere theories are established by Staton
+\cite[Proposition 2.7 and Theorem 3.3]{Staton}, building on the
+Freyd category account of first-order computation \cite{PT}.
+In that result the identity-on-objects hypothesis puts every
+computation object in the image. Here the representation law is
+required only for the designated modal types. What has to be
+proved is that adjoining context objects preserves \emph{both}
+sorts of computation judgements and that the additional tests
+become ordinary arrows for a full internal language. We use the
+enriched Yoneda lemma in its usual variance \cite{Kelly}.
+Heunen and Sigal \cite{HS} introduce duoidal enrichment to describe
+parallel composition alongside sequencing. Our parameter action
+introduces no such independent parallel operation.
+
+\subsection{Proof theory and static arrows}
+The introduction and elimination analysis in Section 2 follows the
+judgemental tradition of \cite{PD}, with the distinction between
+local expansion and restrictions on general elimination discussed
+in \cite{Read}. The adjunction isolates a one-variable fragment of
+mixed linear and nonlinear reasoning \cite{Benton}. In contrast,
+stratifying necessity by iterated enrichment \cite{NKM} changes the
+level at which a judgement is made. SEC uses a single parameter
+category throughout. The explicit construction from a lax monoidal
+functor in Section~\ref{sec:examples} is the static-arrow interpretation
+of idioms \cite{LWY,RJ}. We do not classify all applicatives or
+claim an implementation of arbitrary dependent sequencing by an
+applicative interface. The examples identify precisely which aspects
+of a continuation can use the bound parameter.
+
+\subsection{Logical predicates, gluing and effects}
+Mitchell and Scedrov \cite{MSco} give a categorical account of
+logical relations by sconing. Hermida \cite{Hermida} develops the
+fibrational perspective, and Hasegawa \cite{Hasegawa} treats linear
+type theories using logical predicates. The subscone construction
+of Goubault-Larrecq, Lasota and Nowak \cite{GLN} studies liftings
+of monads to relations. Here the ambient comparison can be lax
+equivariant with no monad at all. When it comes from generalized
+elements, preserving witnesses avoids the noninvertible image
+comparison exhibited in Section~\ref{sec:witness}. Unlike gluing
+arguments for normalization by evaluation \cite{Fiore}, our
+witness theorem proves existence modulo equations and supplies
+no unique normal form for arbitrary effects.
+
+Double lifting was used for reducibility by Lindley and Stark
+\cite{LS} and given a semantic formulation by Katsumata \cite{Kats}.
+Codensity lifting \cite{KSU} extends the range of available
+fibrations. Our question starts after a lifting has been chosen:
+when is an ordinary composition of inverse-image predicate
+transformers exactly its Kleisli semantics? Theorem~\ref{exact}
+answers that question for the subset fibration. It does not
+require the lifting to have been obtained by tests.
+
+\section{Conclusions and remaining questions}
+The map from a modal computation input to a value context is visible
+through its eliminations. This resolves the obstruction to completeness
+while retaining invertible strength. It also explains the identity
+test in the recovery theorem: the full language names the semantic
+target of the test. The gluing theorem uses a different kind of
+evidence, namely actual values over an arbitrary parameter context.
+The relative purity result shows what can be recovered in the
+presence of operations whose effects cannot flow back to a modal
+result.
+
+Three questions remain. First, recovery for each individual model
+does not specify how an arbitrary translation of signatures transports
+a family quantified over all result types. A biequivalence for a
+specified category of presentations would require such an analysis.
+Second, the open extraction theorem is an existence statement for
+proofs modulo a theory. A normalization algorithm would require
+effective primitive witnesses and a treatment of the theory's
+equations. Third, adding computation function types would require
+representability or closure beyond the action. The example above
+shows that an unrestricted extension cannot keep every current model.
+
+\appendix
+\section{Correspondence with the 2020 preprint}\label{sec:audit}
+This appendix specifies which statements can be read with their
+old hypotheses and which require a different formulation.
+\begin{description}
+\item[Sections 2--3 and Theorem 1.]
+Theorem~\ref{sac} supplies the one-input proof. Both calculi use
+postcomposition, including under a further let. In the translation of
+sequencing the body is reflected before it is used as a computation.
+\item[Figure 2 and Definitions 33--35.]
+We follow Figure 2 on the empty input for $h$. The more permissive
+appendix rule fails in the discrete model. Lemma~\ref{substitution}
+gives the substitution rules, including substitution of a computation
+with empty input. The original conversion can equate noncommuting
+endomorphisms. It has been replaced throughout.
+\item[Theorems 8 and 11, Corollary 10, Remarks 12 and 16.]
+The context objects survive, the old case distinction on hom-sets
+does not. Lemma~\ref{yon} and Theorems~\ref{complete} and
+\ref{recover} give reflection and recovery. The operation names and
+all valid equations in the full language give Corollary 10 directly
+by soundness and inclusion of those equations.
+\item[Propositions 20--26 and 38.]
+Proposition~\ref{comma} gives the comma construction.
+Theorem~\ref{basechange} includes both variance cases and compares
+their choices of lifts. Corollary~\ref{subglue} states the image
+assumptions needed by that proof. Proposition~\ref{modelglue}
+treats the comparison of models.
+\item[Definition 27, Lemma 28 and Remark 29.]
+The witness set lies over actual terms at a fixed open context.
+Theorem~\ref{extract} and Corollary~\ref{pure} specify the primitive
+obligations and separate existence from uniqueness.
+\item[Lemma 30, Proposition 31 and their examples.]
+Lemmas and theorems in Section~\ref{sec:tt} distinguish fibred
+restriction, lifting of strong monads and the Kleisli square.
+The may test uses $R=1$. Excluding divergence gives total
+correctness. The state counterexample retains the intermediate
+state, and a finite continuation example replaces the use of
+binary expansions of real numbers.
+\end{description}
+\small
+
+\begin{thebibliography}{99}
+\setlength{\itemsep}{3pt}
+\bibitem{Benton} N. Benton. A mixed linear and non-linear logic:
+Proofs, terms and models. CSL, 1994.
+\bibitem{Bierman} N. Benton, G. Bierman and V. de Paiva.
+Computational types from a logical perspective. JFP 8(2), 177--193, 1998.
+\bibitem{CG} M. Capucci and B. Gavranovi\'c.
+\href{https://arxiv.org/abs/2203.16351}{Actegories for the Working Amthematician}. 2022.
+\bibitem{EEC} J. Egger, R. E. M{\o}gelberg and A. Simpson.
+\href{https://academic.oup.com/logcom/article-abstract/24/3/615/947599}{The enriched effect calculus: syntax and semantics}.
+J. Logic Comput. 24(3), 615--654, 2014.
+\bibitem{FM} M. Fairtlough and M. Mendler. Propositional lax logic.
+Information and Computation 137(1), 1--33, 1997.
+\bibitem{Fiore} M. Fiore. Semantic analysis of normalisation by
+evaluation for typed lambda calculus. PPDP, 2002.
+\bibitem{GLN} J. Goubault-Larrecq, S. Lasota and D. Nowak.
+\href{https://arxiv.org/abs/cs/0511006}{Logical relations for monadic types}.
+MSCS 18(6), 1169--1217, 2008.
+\bibitem{Hasegawa} M. Hasegawa.
+\href{https://www.kurims.kyoto-u.ac.jp/~hassei/papers/tlca99.html}{Logical predicates for intuitionistic linear type theories}. TLCA, 1999.
+\bibitem{Hermida} C. Hermida. Fibrations, logical predicates and
+indeterminates. PhD thesis, University of Edinburgh, 1993.
+\bibitem{HS} C. Heunen and J. Sigal.
+\href{https://arxiv.org/abs/2301.05162}{Duoidally enriched Freyd categories}. 2023.
+\bibitem{JK} G. Janelidze and G. M. Kelly. A note on actions of a monoidal
+category. Theory Appl. Categ. 9(4), 61--91, 2001.
+\bibitem{Kats} S. Katsumata.
+\href{https://www.kurims.kyoto-u.ac.jp/~sinya/paper/csl05-69.pdf}{A semantic formulation of $\TT$-lifting and logical predicates for computational metalanguage}. CSL, 2005.
+\bibitem{KSU} S. Katsumata, T. Sato and T. Uustalu.
+\href{https://arxiv.org/abs/1810.07972}{Codensity lifting of monads and its dual}. LMCS 14(4), 2018.
+\bibitem{Kelly} G. M. Kelly.
+\href{https://www.tac.mta.ca/tac/reprints/articles/10/tr10abs.html}{Basic Concepts of Enriched Category Theory}. 1982. Reprints in Theory Appl. Categ. 10, 2005.
+\bibitem{Kock} A. Kock. Strong functors and monoidal monads.
+Arch. Math. 23, 113--120, 1972.
+\bibitem{Levy} P. B. Levy.
+\href{https://www.tac.mta.ca/tac/volumes/14/5/14-05abs.html}{Adjunction models for call-by-push-value with stacks}.
+Theory Appl. Categ. 14(5), 75--110, 2005.
+\bibitem{LS} S. Lindley and I. Stark. Reducibility and TT-lifting for
+computation types. TLCA, 2005.
+\bibitem{LWY} S. Lindley, P. Wadler and J. Yallop.
+\href{https://homepages.inf.ed.ac.uk/wadler/papers/arrows-and-idioms/arrows-and-idioms.pdf}{Idioms are oblivious, arrows are meticulous, monads are promiscuous}.
+ENTCS 229(5), 97--117, 2011.
+\bibitem{Marlow} S. Marlow, S. Peyton Jones, E. Kmett and A. Mokhov.
+Desugaring Haskell's do-notation into applicative operations. Haskell, 2016.
+\bibitem{McB} C. McBride and R. Paterson. Applicative programming with
+effects. JFP 18(1), 1--13, 2008.
+\bibitem{MSco} J. C. Mitchell and A. Scedrov. Notes on sconing and
+relators. CSL, 1992.
+\bibitem{MS} R. E. M{\o}gelberg and S. Staton.
+\href{https://arxiv.org/abs/1403.1477}{Linear usage of state}. LMCS 10(1), 2014.
+\bibitem{Moggi} E. Moggi. Notions of computation and monads.
+Information and Computation 93(1), 55--92, 1991.
+\bibitem{NA} Y. Nishiwaki and T. Asai.
+\href{https://arxiv.org/abs/2007.04621}{Logic of computational semi-effects and categorical gluing for equivariant functors}. Preprint, 2020.
+\bibitem{NKM} Y. Nishiwaki, Y. Kakutani and Y. Murase.
+Modality via iterated enrichment. ENTCS 341, 297--320, 2018.
+\bibitem{PD} F. Pfenning and R. Davies.
+\href{https://www.cs.cmu.edu/~fp/papers/mscs00.pdf}{A judgmental reconstruction of modal logic}. MSCS 11(4), 511--540, 2001.
+\bibitem{PT} J. Power and H. Thielecke. Closed Freyd- and
+$\kappa$-categories. ICALP, 1999.
+\bibitem{Read} S. Read. General-elimination harmony and higher-level
+rules. In Dag Prawitz on Proofs and Meaning, 293--312, 2015.
+\bibitem{RJ} E. Rivas and M. Jaskelioff.
+\href{https://arxiv.org/abs/1406.4823}{Notions of computation as monoids}. Preprint, 2014.
+\bibitem{Staton} S. Staton.
+\href{https://doi.org/10.1016/j.entcs.2014.02.010}{Freyd categories are enriched Lawvere theories}. ENTCS, 2014.
+\end{thebibliography}
+\end{document}
